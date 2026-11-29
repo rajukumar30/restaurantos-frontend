@@ -14,6 +14,7 @@ const groups = [
   {label:"RESTAURANT MANAGEMENT",items:[
     {label:"Restaurants",href:"/admin/restaurants",icon:Building2,ready:true},
     {label:"Onboard restaurant",href:"/admin/restaurants/new",icon:PlusCircle,ready:true},
+    {label:"Early access applications",href:"/admin/onboarding",icon:PlusCircle,ready:true},
     {label:"Restaurant feature overrides",href:"/admin/restaurants/features",icon:Settings2,ready:true},
     {label:"Service workflows",href:"/admin/restaurants/service",icon:ChefHat,ready:true},
     {label:"Restaurant support lookup",href:"/admin/users",icon:Users,ready:true}
