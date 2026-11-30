@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -95,11 +96,11 @@ export default function FeatureManagementPage() {
       <div className="mt-5 flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#f5eee5] text-[#b85d3e]"><Settings2 size={22}/></span><div><h1 className="text-2xl font-extrabold sm:text-3xl tracking-tight">Restaurant features</h1><p className="mt-2 text-sm text-[#77796f]">Control which capabilities are available to each restaurant.</p></div></div>
       <section className="panel mt-5 p-4 sm:p-5">
         <label htmlFor="restaurant-select" className="block text-sm font-bold">Choose a restaurant</label>
-        <div className="mt-3 flex flex-wrap gap-2"><select id="restaurant-select" className="min-w-0 flex-1 rounded-xl border bg-white px-3 py-3 text-sm" value={tenantId} onChange={e=>{setTenantId(e.target.value);setLoaded(false);setFeatures([]);setEffective({});}}>
+        <div className="mt-3 flex flex-wrap gap-2"><OrviloSelect id="restaurant-select" className="min-w-0 flex-1 rounded-xl border bg-white px-3 py-3 text-sm" value={tenantId} onChange={e=>{setTenantId(e.target.value);setLoaded(false);setFeatures([]);setEffective({});}}>
           <option value="">Select restaurant</option>
           {tenantId&&!restaurants.some(r=>r.id===tenantId)&&<option value={tenantId}>Selected restaurant</option>}
           {restaurants.map(r=><option key={r.id} value={r.id}>{r.name} ({r.slug})</option>)}
-        </select><button type="button" onClick={()=>void load()} disabled={!token||!tenantId||loading} className="primary-button disabled:opacity-50">{loading?"Loading…":"Manage features"}</button></div>
+        </OrviloSelect><button type="button" onClick={()=>void load()} disabled={!token||!tenantId||loading} className="primary-button disabled:opacity-50">{loading?"Loading…":"Manage features"}</button></div>
         <Link href="/admin/restaurants" className="mt-3 inline-block text-xs font-semibold text-[#b85d3e]">Browse all restaurants →</Link>
       </section>
       {pending&&<div role="dialog" aria-modal="true" aria-labelledby="feature-confirm-title" className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-5"><div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"><h2 id="feature-confirm-title" className="text-lg font-extrabold">Confirm restaurant feature change</h2><p className="mt-3 text-sm leading-6 text-[#555]">You are about to <strong>{pending.enabled?"disable":"enable"} {pending.name}</strong> for restaurant <strong className="break-all">{tenantId}</strong>. Disabling a live feature may interrupt restaurant operations.</p><label className="mt-4 block text-sm font-semibold">Override expiry (optional)<input type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)} className="mt-2 w-full rounded-xl border p-3 text-sm"/></label><p className="mt-2 text-xs text-[#77796f]">Leave blank for a permanent override. Expiry uses your local time.</p><div className="mt-6 flex justify-end gap-3"><button type="button" onClick={()=>{setPending(null);setExpiry("");}} className="rounded-xl border px-4 py-2 text-sm font-semibold">Cancel</button><button type="button" disabled={!!saving} onClick={()=>void update(pending)} className="rounded-xl bg-[#8c342c] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Confirm change</button></div></div></div>}

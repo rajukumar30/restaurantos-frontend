@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 import {useEffect,useState} from "react";
 import Link from "next/link";
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://restaurantos-backend-kz2r.onrender.com";
@@ -52,8 +53,8 @@ export default function GrantsPage(){
   {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
   {notice&&<p role="status" className="mt-4 rounded-xl bg-green-50 p-4 text-sm text-green-700">{notice}</p>}
   <form onSubmit={e=>void create(e)} className="mt-6 grid gap-4 rounded-2xl border bg-white p-5 sm:grid-cols-2">
-   <label className="text-sm font-bold">Restaurant<select required value={tenant} onChange={e=>setTenant(e.target.value)} className="mt-2 w-full rounded-lg border p-3"><option value="">Choose restaurant</option>{restaurants.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
-   <label className="text-sm font-bold">Feature<select required value={key} onChange={e=>setKey(e.target.value)} className="mt-2 w-full rounded-lg border p-3"><option value="">Choose feature</option>{features.filter(f=>f.available).map(f=><option key={f.key} value={f.key}>{f.name}</option>)}</select></label>
+   <label className="text-sm font-bold">Restaurant<OrviloSelect required value={tenant} onChange={e=>setTenant(e.target.value)} className="mt-2 w-full rounded-lg border p-3"><option value="">Choose restaurant</option>{restaurants.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</OrviloSelect></label>
+   <label className="text-sm font-bold">Feature<OrviloSelect required value={key} onChange={e=>setKey(e.target.value)} className="mt-2 w-full rounded-lg border p-3"><option value="">Choose feature</option>{features.filter(f=>f.available).map(f=><option key={f.key} value={f.key}>{f.name}</option>)}</OrviloSelect></label>
    <label className="text-sm font-bold">Expires at (local time)<input required type="datetime-local" value={expiry} onChange={e=>setExpiry(e.target.value)} className="mt-2 w-full rounded-lg border p-3"/></label>
    <div className="flex items-end"><button disabled={busy||!tenant||!key||!expiry} className="rounded-xl bg-[#e56a42] px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{busy?"Saving…":"Grant feature"}</button></div>
   </form>

@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 import {useEffect,useMemo,useState} from "react";
 import Link from "next/link";
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://restaurantos-backend-kz2r.onrender.com";
@@ -88,7 +89,7 @@ export default function PlatformBillingPage(){
  </section>
  <section className="mt-6 rounded-2xl border bg-white p-5"><h2 className="font-bold">Subscription invoices</h2><p className="mt-1 text-xs text-[#77796f]">An invoice records an amount due; it does not collect or verify payment. Automatic scheduled issuance and owner reminders are coming next.</p>
  <form onSubmit={issueInvoice} className="mt-4 grid gap-3 sm:grid-cols-[1fr_170px_auto]">
- <select aria-label="Invoice subscription" required value={invoiceSubscription} onChange={e=>setInvoiceSubscription(e.target.value)} className="min-w-0 rounded-xl border p-3 text-sm"><option value="">Select active subscription</option>{subscriptions.filter(s=>s.status==="ACTIVE").map(s=><option key={s.id} value={s.id}>{s.restaurantName} · {s.planName}</option>)}</select>
+ <OrviloSelect aria-label="Invoice subscription" required value={invoiceSubscription} onChange={e=>setInvoiceSubscription(e.target.value)} className="min-w-0 rounded-xl border p-3 text-sm"><option value="">Select active subscription</option>{subscriptions.filter(s=>s.status==="ACTIVE").map(s=><option key={s.id} value={s.id}>{s.restaurantName} · {s.planName}</option>)}</OrviloSelect>
  <input aria-label="Billing period start" required type="date" value={invoicePeriod} onChange={e=>setInvoicePeriod(e.target.value)} className="min-w-0 rounded-xl border p-3 text-sm"/>
  <button type="submit" disabled={issuing} className="rounded-xl bg-[#b85d3e] px-4 py-3 text-sm font-bold text-white disabled:opacity-40">{issuing?"Issuing…":"Issue invoice"}</button></form>
  <p className="mt-2 text-xs text-[#77796f]">Choose a billing anniversary on or before today. The backend calculates the price, validates the period and prevents duplicate invoices.</p>
