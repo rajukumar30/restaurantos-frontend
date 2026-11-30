@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RestaurantOS — Restaurant operations, beautifully simple",
-  description: "QR ordering and restaurant operations platform.",
+  title: "Orvilo — Restaurant operations, beautifully simple",
+  description: "Orvilo connects QR ordering, kitchen operations, table service and billing in one restaurant management platform.",
+  applicationName: "Orvilo",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -68,7 +68,7 @@ export default function PlatformAdminLayout({children}:{children:ReactNode}) {
     </header>
     {menuOpen&&<button type="button" aria-label="Close navigation" onClick={()=>setMenuOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden"/>}
     <aside className={`fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col border-r border-[#e8e4dc] bg-[#fffefa] shadow-xl transition-transform lg:translate-x-0 lg:shadow-none ${menuOpen?"translate-x-0":"-translate-x-full"}`}>
-      <Link href="/admin/dashboard" className="flex h-20 items-center gap-3 border-b border-[#eee9e0] px-6"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e56a42] text-xl font-black text-white">r.</span><span><strong className="block text-lg tracking-tight">restaurant<span className="text-[#e56a42]">os</span></strong><small className="text-[10px] font-bold uppercase tracking-widest text-[#77796f]">Control center</small></span></Link>
+      <Link href="/admin/dashboard" className="flex h-20 items-center gap-3 border-b border-[#eee9e0] px-6"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e56a42] text-xl font-black text-white">o.</span><span><strong className="block text-lg tracking-tight">Orv<span className="text-[#e56a42]">ilo</span></strong><small className="text-[10px] font-bold uppercase tracking-widest text-[#77796f]">Control center</small></span></Link>
       <nav aria-label="Platform navigation" className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
         {groups.map(group=><div key={group.label} className="mb-5"><p className="mb-2 px-3 text-[10px] font-extrabold tracking-[.15em] text-[#92948b]">{group.label}</p>
           {group.items.map(({label,href,icon:Icon,ready})=>{
