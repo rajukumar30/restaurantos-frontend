@@ -4,7 +4,7 @@ import {validIndianPhone} from "@/lib/phone-validation";
 import OrviloSelect from "@/components/ui/orvilo-select";
 import {useState} from "react";
 type Branch={id:string;name:string;branchCode:string;phone:string|null;status:string;timezone:string;address:string};
-const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://restaurantos-backend-kz2r.onrender.com";
+const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 export default function BranchEditor({tenantId,branch,onSaved}:{tenantId:string;branch:Branch;onSaved:(b:Branch)=>void}){
  const [editing,setEditing]=useState(false);const [name,setName]=useState(branch.name);const [phone,setPhone]=useState(branch.phone??"");const [status,setStatus]=useState(branch.status);const [busy,setBusy]=useState(false);const [error,setError]=useState("");
  let address:Record<string,string>={};try{address=JSON.parse(branch.address||"{}");}catch{}

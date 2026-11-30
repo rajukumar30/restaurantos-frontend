@@ -5,7 +5,7 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 
-const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://restaurantos-backend-kz2r.onrender.com";
+const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 type Feature={key:string;name:string;category:string;platformAvailable:boolean;planIncluded:boolean;restaurantEnabled:boolean;effectiveEnabled:boolean;reason:string};
 type Snapshot={tenantId:string;planName:string|null;subscriptionStatus:string;accessEligible:boolean;features:Feature[]};
 type Membership={tenantId:string;tenantName:string};

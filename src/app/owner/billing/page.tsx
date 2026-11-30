@@ -5,7 +5,7 @@ import {useEffect,useState} from "react";
 import Link from "next/link";
 import {AlertCircle,CalendarClock,ReceiptText,RefreshCw} from "lucide-react";
 
-const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://restaurantos-backend-kz2r.onrender.com";
+const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 type Invoice={id:string;restaurantName:string;periodStart:string;periodEnd:string;dueOn:string;amountPaise:number;status:string;currency:string};
 type Reminder={id:string;reminderType:string;scheduledOn:string;dueOn:string;amountPaise:number;status:string};
 type Overview={reminders:Reminder[];invoices:Invoice[];unpaidPaise:number;overduePaise:number;dueSoonCount:number;asOf:string};

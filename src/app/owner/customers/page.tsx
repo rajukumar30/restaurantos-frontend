@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {RefreshCw} from "lucide-react";
-const API=process.env.NEXT_PUBLIC_API_BASE_URL??"http://localhost:8080";
+const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 async function readApiResponse(response:Response):Promise<{success?:boolean;message?:string;data?:unknown}>{
  const raw=await response.text();
  if(!raw.trim()){
