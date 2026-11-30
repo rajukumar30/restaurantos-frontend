@@ -75,7 +75,7 @@ export default function RestaurantPublicMenuPage() {
         <GuestBrandDetails branding={branding}/>
         {menu.categories.length===0&&<div className="panel py-12 text-center text-sm text-[var(--guest-muted)]">This restaurant has not published a menu yet.</div>}
       </>}
-      <p className="mt-8 text-center text-[10px] text-[var(--guest-muted)]">Powered by RestaurantOS</p>
+      <p className="mt-8 text-center text-[10px] text-[var(--guest-muted)]">Powered by Orvilo</p>
     </div>
   </main>;
 }

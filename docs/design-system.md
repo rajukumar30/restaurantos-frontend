@@ -1,4 +1,4 @@
-# RestaurantOS design system
+# Orvilo design system
 
 ## Product personality
 Warm, contemporary, food-first and operationally clear. Avoid generic admin-template styling.

@@ -48,7 +48,7 @@ export default function OwnerFeaturesPage(){
  return <main className="mx-auto max-w-5xl px-4 py-8 text-[#20241f]">
   <div className="mb-6"><p className="text-xs font-bold uppercase tracking-wider text-[#bd6341]">Restaurant subscription</p>
    <h1 className="mt-2 text-2xl font-extrabold">Your plan & features</h1>
-   <p className="mt-2 text-sm text-[#77796f]">See which RestaurantOS features are available for your restaurant. Feature access is enforced by the server.</p>
+   <p className="mt-2 text-sm text-[#77796f]">See which Orvilo features are available for your restaurant. Feature access is enforced by the server.</p>
   </div>
   {memberships.length>1&&<label className="mb-5 block text-sm font-semibold">Restaurant
    <select value={tenantId} onChange={e=>setTenantId(e.target.value)} className="mt-2 block w-full max-w-md rounded-xl border bg-white p-3">

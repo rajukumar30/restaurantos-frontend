@@ -5,7 +5,7 @@ export type Branding={
  about:string;contactPhone:string;address:string;openingHours:string;showBanner:boolean;showFeatured:boolean;showDetails:boolean;
 };
 export const presets={
- CLASSIC:{label:"Krlio Default",primaryColor:"#213D32",accentColor:"#B64D32",backgroundColor:"#FAF7F2"},
+ CLASSIC:{label:"Orvilo Default",primaryColor:"#213D32",accentColor:"#B64D32",backgroundColor:"#FAF7F2"},
  BOLD:{label:"Warm & bold",primaryColor:"#7C2F20",accentColor:"#E79B58",backgroundColor:"#FFF4E6"},
  MINIMAL:{label:"Clean & minimal",primaryColor:"#303632",accentColor:"#397758",backgroundColor:"#FFFFFF"}
 } as const;
