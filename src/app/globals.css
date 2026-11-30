@@ -47,3 +47,13 @@
 @media(max-width:360px){.guest-theme .guest-dish-card .guest-add{padding:6px}.guest-theme .guest-dish-card .guest-quantity{gap:3px}}
 
 .guest-theme .guest-bottom-nav{padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px))}
+
+/* Orvilo single-select: consistent across touch and desktop browsers. */
+:where(.orvilo-select){position:relative;display:inline-flex;align-items:center;min-width:0;max-width:100%;border:1px solid #dfe3d9;border-radius:10px;background:var(--guest-surface,#fffefa);color:var(--guest-text,#202920);padding:8px 11px;font-size:13px;vertical-align:middle}
+.orvilo-select-native{position:absolute!important;left:0!important;top:0!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;border:0!important;clip-path:inset(50%)}
+.orvilo-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0;width:100%;font:inherit;text-align:left;color:inherit;cursor:pointer;line-height:1.4;background:transparent;border:0;padding:0}
+.orvilo-select-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.orvilo-select-arrow{flex-shrink:0;opacity:.65;transition:transform .15s}.orvilo-select-arrow.is-open{transform:rotate(180deg)}
+.orvilo-select:focus-within{outline:2px solid var(--guest-link,#527a5b);outline-offset:2px}.orvilo-select[data-invalid]{outline:2px solid #b43c34;outline-offset:2px}.orvilo-select[data-disabled]{opacity:.55}.orvilo-select-trigger:disabled{cursor:not-allowed}
+.orvilo-select-popup{z-index:10000;border:1px solid #dfe3d9;border-radius:12px;padding:5px;overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 34px #15251b26;font-size:13px;line-height:1.45;touch-action:pan-y}
+.orvilo-select-option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px;padding:9px 11px;border-radius:8px;cursor:pointer;overflow-wrap:anywhere}.orvilo-select-option.is-active{background:var(--orvilo-option-tint,#edf3ed)}.orvilo-select-option[aria-selected=true]{font-weight:700;color:var(--orvilo-option-accent,#213d32)}.orvilo-select-option[aria-disabled=true]{opacity:.45;cursor:not-allowed}.orvilo-select-option svg{flex-shrink:0}.orvilo-select-group{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:8px 11px;opacity:.7}
+@media(pointer:coarse){.orvilo-select-option{min-height:44px}.orvilo-select-trigger{min-height:26px}}
