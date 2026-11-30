@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 
 import {useEffect,useState} from "react";
 import Link from "next/link";
@@ -51,9 +52,9 @@ export default function OwnerFeaturesPage(){
    <p className="mt-2 text-sm text-[#77796f]">See which Orvilo features are available for your restaurant. Feature access is enforced by the server.</p>
   </div>
   {memberships.length>1&&<label className="mb-5 block text-sm font-semibold">Restaurant
-   <select value={tenantId} onChange={e=>setTenantId(e.target.value)} className="mt-2 block w-full max-w-md rounded-xl border bg-white p-3">
+   <OrviloSelect value={tenantId} onChange={e=>setTenantId(e.target.value)} className="mt-2 block w-full max-w-md rounded-xl border bg-white p-3">
     {memberships.map(m=><option key={m.tenantId} value={m.tenantId}>{m.tenantName}</option>)}
-   </select></label>}
+   </OrviloSelect></label>}
   {loading&&<p role="status" className="rounded-xl bg-white p-5">Loading subscription features…</p>}
   {error&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-red-700">{error}</p>}
   {snapshot&&<><section className="rounded-2xl border bg-white p-5">

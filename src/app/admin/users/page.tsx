@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 import {useEffect,useState} from "react";
 import Link from "next/link";
 import {Users,Search,ShieldCheck} from "lucide-react";
@@ -40,7 +41,7 @@ export default function UsersPage(){
   <section className="rounded-2xl border border-[#e8e5dd] bg-white p-4 shadow-sm sm:p-6">
    <div className="mb-5 flex items-center gap-2"><Users size={20} className="text-[#c15d3c]"/><h2 className="font-bold">Restaurant users</h2></div>
    <form onSubmit={e=>{e.preventDefault();setPage(0);setTerm(search.trim());}} className="flex flex-col gap-3 sm:flex-row">
-    <select aria-label="Filter by restaurant" value={tenantId} onChange={e=>{setTenantId(e.target.value);setPage(0);}} className="min-w-0 rounded-xl border bg-white px-3 py-3 text-sm sm:max-w-[240px]"><option value="">All restaurants</option>{restaurants.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>
+    <OrviloSelect aria-label="Filter by restaurant" value={tenantId} onChange={e=>{setTenantId(e.target.value);setPage(0);}} className="min-w-0 rounded-xl border bg-white px-3 py-3 text-sm sm:max-w-[240px]"><option value="">All restaurants</option>{restaurants.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</OrviloSelect>
     <input aria-label="Search users" maxLength={100} placeholder="Search name or email" value={search} onChange={e=>setSearch(e.target.value)} className="min-w-0 flex-1 rounded-xl border px-3 py-3 text-sm"/>
     <button type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#e56a42] px-5 py-3 text-sm font-bold text-white"><Search size={16}/> Search</button>
    </form>

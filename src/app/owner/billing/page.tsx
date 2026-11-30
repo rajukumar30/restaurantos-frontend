@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 
 import {useEffect,useState} from "react";
 import Link from "next/link";
@@ -41,7 +42,7 @@ export default function OwnerBillingPage(){
  },[tenantId,refresh]);
  return <main className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
   <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-[#b85d3e]">Restaurant subscription</p><h1 className="mt-1 text-3xl font-extrabold">Billing & invoices</h1><p className="mt-2 text-sm text-[#77796f]">View unpaid invoices and upcoming due dates. Payment collection is not available yet.</p></div><button type="button" disabled={loading} onClick={()=>setRefresh(n=>n+1)} className="inline-flex items-center gap-2 rounded-xl border bg-white px-4 py-3 text-sm font-bold disabled:opacity-50"><RefreshCw size={16}/>Refresh</button></div>
-  {memberships.length>1&&<label className="mt-5 block text-sm font-bold">Restaurant<select value={tenantId} onChange={e=>setTenantId(e.target.value)} className="mt-2 block w-full max-w-sm rounded-xl border bg-white p-3">{memberships.map(m=><option key={m.tenantId} value={m.tenantId}>{m.tenantName}</option>)}</select></label>}
+  {memberships.length>1&&<label className="mt-5 block text-sm font-bold">Restaurant<OrviloSelect value={tenantId} onChange={e=>setTenantId(e.target.value)} className="mt-2 block w-full max-w-sm rounded-xl border bg-white p-3">{memberships.map(m=><option key={m.tenantId} value={m.tenantId}>{m.tenantName}</option>)}</OrviloSelect></label>}
   {error&&<p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p>}
   {loading?<p className="mt-6 text-sm">Loading invoices…</p>:data&&<>
    <div className="mt-6 grid gap-3 sm:grid-cols-3">
