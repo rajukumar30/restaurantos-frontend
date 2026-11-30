@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
@@ -54,9 +55,9 @@ export default function RestaurantPublicMenuPage() {
           <h1 className="mt-2 text-3xl font-bold tracking-[-.055em] sm:text-4xl">{menu.restaurantName}<span className="text-[var(--guest-link)]">.</span></h1>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <label className="inline-flex items-center gap-2 rounded-xl border border-[var(--guest-border)] bg-[var(--guest-surface)] px-3 py-2 text-xs text-[var(--guest-muted)]"><MapPin size={14}/><span className="font-semibold">Branch</span>
-              <select aria-label="Select branch" className="max-w-[180px] bg-transparent font-semibold outline-none" value={menu.branchId} onChange={e=>router.push(`/r/${encodeURIComponent(menu.slug)}/menu?branchId=${encodeURIComponent(e.target.value)}`)}>
+              <OrviloSelect aria-label="Select branch" className="max-w-[180px] bg-transparent font-semibold outline-none" value={menu.branchId} onChange={e=>router.push(`/r/${encodeURIComponent(menu.slug)}/menu?branchId=${encodeURIComponent(e.target.value)}`)}>
                 {menu.branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}
-              </select>
+              </OrviloSelect>
             </label>
             <span className="text-xs text-[var(--guest-muted)]">{menu.branchName}</span>
           </div>

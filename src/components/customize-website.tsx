@@ -1,4 +1,5 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
 import {useEffect,useRef,useState} from "react";
 import {Palette,ImagePlus,Store,Eye,RotateCcw,Check,Save,ArrowLeft,ChevronRight,Pencil,LayoutTemplate,RefreshCw} from "lucide-react";
 import {type Branding,defaultBranding,presets,brandStyle,safeImage,resolveBranding} from "@/lib/guest-branding";
@@ -78,7 +79,7 @@ export default function CustomizeWebsite(){
  <header className="mb-3 flex flex-wrap items-start justify-between gap-2">
   <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-[#718073]">Restaurant website</p><h1 className="text-2xl font-extrabold tracking-tight">Customize Website</h1>
   {!loading&&published&&<p className="mt-1 flex items-center gap-1.5 text-xs text-[#657168]"><span className={"h-2 w-2 rounded-full "+(dirty?"bg-amber-500":"bg-[#52845f]")}/>{dirty?"Unpublished changes":"Website settings up to date"}</p>}</div>
-  {memberships.length>1&&<select aria-label="Restaurant" className={button+" max-w-full"} value={tenant} disabled={saving||photoBusy} onChange={e=>changeTenant(e.target.value)}>{memberships.map(m=><option key={m.tenantId} value={m.tenantId}>{m.tenantName}</option>)}</select>}
+  {memberships.length>1&&<OrviloSelect aria-label="Restaurant" className={button+" max-w-full"} value={tenant} disabled={saving||photoBusy} onChange={e=>changeTenant(e.target.value)}>{memberships.map(m=><option key={m.tenantId} value={m.tenantId}>{m.tenantName}</option>)}</OrviloSelect>}
  </header>
  {loading?<div role="status" className="rounded-xl border bg-white p-8 text-center text-sm text-[#657168]">Loading website settings…</div>:!draft?<div className="rounded-xl border bg-white p-5"><p role="alert" className="text-sm text-red-800">{error||"Unable to load website settings."}</p>{tenant&&token&&<button type="button" className={button+" mt-3"} onClick={()=>setRetry(n=>n+1)}><RefreshCw size={15}/> Retry</button>}</div>:<>
  <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-xl border border-[#e1e5da] bg-white p-1.5 xl:hidden">
