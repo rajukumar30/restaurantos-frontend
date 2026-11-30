@@ -1,0 +1,16 @@
+import Link from "next/link";
+import {ArrowRight} from "lucide-react";
+const nav=[["/features","Features"],["/pricing","Pricing"],["/how-it-works","How it works"],["/faq","FAQ"]] as const;
+export function PublicShell({children}:{children:React.ReactNode}){
+ return <div className="min-h-screen bg-[#f8f8f3] text-[#1b2e25]">
+  <header className="border-b border-[#dfe5dc] bg-[#fffefa]"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 py-4 sm:px-8">
+   <Link href="/" className="text-3xl font-black tracking-[-.06em]">Orvilo<span className="text-[#e7764c]">.</span></Link>
+   <nav aria-label="Public navigation" className="order-3 flex w-full items-center gap-5 overflow-x-auto whitespace-nowrap text-sm font-semibold sm:order-none sm:w-auto">{nav.map(([href,label])=><Link key={href} href={href} className="py-2 hover:text-[#ae4f30]">{label}</Link>)}</nav>
+   <div className="flex items-center gap-3 text-xs font-bold sm:text-sm"><Link href="/login" className="hover:underline">Sign in</Link><Link href="/join" className="rounded-xl bg-[#213d32] px-4 py-2.5 text-white">Join waitlist</Link></div>
+  </div></header>
+  {children}
+  <footer className="border-t border-[#dfe5dc] bg-[#fffefa]"><div className="mx-auto grid max-w-6xl gap-6 px-5 py-10 sm:grid-cols-3 sm:px-8"><div><Link href="/" className="text-2xl font-black tracking-tight">Orvilo<span className="text-[#e7764c]">.</span></Link><p className="mt-2 max-w-xs text-sm leading-6 text-[#657168]">Restaurant operations, beautifully simple.</p></div><nav aria-label="Explore Orvilo" className="grid grid-cols-2 gap-3 text-sm">{nav.map(([href,label])=><Link key={href} href={href} className="hover:underline">{label}</Link>)}</nav><div className="space-y-3 text-sm"><p className="font-bold">Early access</p><Link href="/join" className="block hover:underline">Request an invitation</Link><Link href="/login" className="block hover:underline">Restaurant workspace</Link></div></div><div className="mx-auto max-w-6xl border-t border-[#dfe5dc] px-5 py-4 text-xs text-[#657168] sm:px-8">© {new Date().getFullYear()} Orvilo. All rights reserved.</div></footer>
+ </div>;
+}
+export function PublicCTA(){return <section className="mx-auto max-w-6xl px-5 py-12 sm:px-8"><div className="rounded-3xl bg-[#213d32] px-6 py-9 text-white sm:px-10"><p className="text-xs font-bold uppercase tracking-widest text-[#b5dbc0]">Early access</p><h2 className="mt-3 text-3xl font-black tracking-tight">Ready to connect your restaurant?</h2><p className="mt-3 max-w-xl text-sm leading-6 text-[#d6e2d9]">Apply to join our pilot. No payment is required to submit your application.</p><Link href="/join" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#e7764c] px-5 py-3 font-bold text-[#192d26]">Join the waitlist <ArrowRight size={17}/></Link></div></section>}
+export function PublicIntro({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <section className="mx-auto max-w-6xl px-5 pb-9 pt-14 sm:px-8 sm:pt-20"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#527a5b]">{eyebrow}</p><h1 className="mt-4 max-w-4xl text-4xl font-black tracking-[-.045em] sm:text-6xl">{title}</h1><p className="mt-5 max-w-2xl text-base leading-7 text-[#657168] sm:text-lg">{description}</p></section>}
