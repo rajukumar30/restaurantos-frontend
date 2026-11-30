@@ -1,6 +1,6 @@
 export type Bill={visitId:string;tableId:string;tableName:string;billNumber:string;status:string;openedAt:string;total:number;paid:number;due:number;orderCount:number;unfinished:number;upiId:string|null;merchantName:string|null;requestedAt:string|null;disputes?:number};
 export type Dispute={id:string;orderNumber:string;orderStatus:string;status:string;reason:string;resolution:string|null;createdAt:string};
-export type BillDetail={bill:Bill;items:{orderNumber:string;itemName:string;quantity:number;lineTotal:number}[];disputes?:Dispute[]};
+export type BillDetail={bill:Bill;items:{orderNumber:string;itemName:string;quantity:number;lineTotal:number}[];disputes?:Dispute[];discount?:{code:string;subtotal:number;amount:number}|null};
 export const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(n));
 export function upiUri(b:Bill){
  if((b.disputes??0)>0||b.status!=="PAYMENT_PENDING"||!b.upiId||!b.merchantName||Number(b.due)<=0)return "";
