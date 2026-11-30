@@ -1,4 +1,5 @@
 "use client";
+import IndiaPhoneInput from "@/components/ui/india-phone-input";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Building2, CheckCircle2, Store, UserRound } from "lucide-react";
@@ -120,7 +121,7 @@ export default function NewRestaurantPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Restaurant name" value={form.restaurantName} onChange={v=>update("restaurantName",v)} placeholder="e.g. The Green Table" required/>
             <Field label="First branch name" value={form.branchName} onChange={v=>update("branchName",v)} placeholder="e.g. Sector 62" required/>
-            <Field label="Branch phone" value={form.branchPhone} onChange={v=>update("branchPhone",v)} placeholder="+91…"/>
+            <label className="block text-xs font-semibold">Branch phone<IndiaPhoneInput mobile={false} className="mt-2 w-full rounded-xl border bg-[#fffefa] px-4 py-3 text-sm" value={form.branchPhone} onChange={v=>update("branchPhone",v)}/></label>
 
           </div>
           <div className="mt-4 rounded-xl border border-[#eee2d0] bg-[#fff9ef] p-4 text-xs text-[#685e4f]">
@@ -149,7 +150,7 @@ export default function NewRestaurantPage() {
             <Field label="Owner email" type="email" value={form.ownerEmail} onChange={v=>update("ownerEmail",v)} placeholder="owner@restaurant.com" required/>
             <Field label="Temporary password" type={showPassword?"text":"password"} value={form.ownerPassword} onChange={v=>update("ownerPassword",v)} placeholder="At least 12 characters" required minLength={12}/>
             <Field label="Confirm password" type={showPassword?"text":"password"} value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat the temporary password" required minLength={12}/>
-            <Field label="Owner phone" value={form.ownerPhone} onChange={v=>update("ownerPhone",v)} placeholder="+91…"/>
+            <label className="block text-xs font-semibold">Owner phone<IndiaPhoneInput className="mt-2 w-full rounded-xl border bg-[#fffefa] px-4 py-3 text-sm" value={form.ownerPhone} onChange={v=>update("ownerPhone",v)}/></label>
           </div>
           <label className="mt-4 flex items-center gap-2 text-xs text-[#55584f]"><input type="checkbox" checked={showPassword} onChange={event=>setShowPassword(event.target.checked)}/> Show passwords</label>
           <p className="mt-3 text-xs text-[#77796f]">Use a unique temporary password and share it with the owner securely. PAN, GSTIN and FSSAI details can be collected separately when needed.</p>
