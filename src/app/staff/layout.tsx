@@ -5,6 +5,7 @@ import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useState} from "react";
 import {LayoutDashboard,ChefHat,UtensilsCrossed,Wallet,Menu,X,LogOut,ShieldCheck,Users,ClipboardList,Clock3,History} from "lucide-react";
+import {readRestaurantServiceType, type RestaurantServiceType} from "@/lib/restaurant-service-type";
 import {StaffBootstrapContext,type StaffBootstrap} from "./bootstrap-context";
 import {staffRole,roleHome} from "./role-routes";
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
@@ -32,6 +33,7 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
  useEffect(()=>{if(!loading){setShowSlowMessage(false);return;}const timer=setTimeout(()=>setShowSlowMessage(true),3500);return()=>clearTimeout(timer);},[loading,retry]);
  const [features,setFeatures]=useState<Set<string>>(new Set());
  const [featuresReady,setFeaturesReady]=useState(false);
+ const [serviceType,setServiceType]=useState<RestaurantServiceType|null>(null);
  useEffect(()=>{let active=true;const controller=new AbortController();
  async function initialize(){
   const token=localStorage.getItem("restaurantos_access_token"),raw=localStorage.getItem("restaurantos_user");
@@ -41,12 +43,12 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
    if(!memberships.length){setLoading(false);router.replace("/login");return;}
    const membership=memberships[0];setRestaurant(membership.tenantName||"Restaurant workspace");setName(user.name||"Team member");
    const headers={Authorization:"Bearer "+token};
-   const [entitlementsResponse,branchesResponse]=await Promise.all([fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/features",headers,controller.signal),fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/branches",headers,controller.signal)]);
+   const [entitlementsResponse,branchesResponse,type]=await Promise.all([fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/features",headers,controller.signal),fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/branches",headers,controller.signal),readRestaurantServiceType("/tenants/"+membership.tenantId+"/service-type",{headers,signal:controller.signal})]);
    const entitlementsPayload=await entitlementsResponse.json().catch(()=>null);
    if(!entitlementsResponse.ok||!entitlementsPayload?.success||!Array.isArray(entitlementsPayload.data?.features))
     throw Error(entitlementsResponse.status===403?"Account disabled or access denied. Contact your restaurant administrator.":entitlementsPayload?.message||`Cannot verify subscription features (HTTP ${entitlementsResponse.status})`);
    const permitted=new Set<string>((entitlementsPayload.data.features as Feature[]).filter(f=>f.effectiveEnabled).map(f=>f.key));
-   if(active){setFeatures(permitted);setFeaturesReady(true);}
+   if(active){setFeatures(permitted);setServiceType(type);setFeaturesReady(true);}
    const branchesPayload=await branchesResponse.json().catch(()=>null);
    if(!branchesResponse.ok||!branchesPayload?.success)throw Error(branchesPayload?.message||`Cannot load staff access (HTTP ${branchesResponse.status})`);
    const branch=branchesPayload.data?.[0];
@@ -70,7 +72,11 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
    try{
     const membership=JSON.parse(raw).memberships?.[0];
     if(!membership?.tenantId)return;
-    const response=await fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/features",{Authorization:"Bearer "+token});
+    const headers={Authorization:"Bearer "+token};
+    const [response,type]=await Promise.all([
+     fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/features",headers),
+     readRestaurantServiceType("/tenants/"+membership.tenantId+"/service-type",{headers})
+    ]);
     const payload=await response.json().catch(()=>null);
     if(cancelled)return;
     if(response.status===401||response.status===403){
@@ -79,6 +85,7 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
      return;
     }
     if(!response.ok||!payload?.success||!Array.isArray(payload.data?.features))return;
+    setServiceType(type);
     setFeatures(new Set<string>((payload.data.features as Feature[]).filter(f=>f.effectiveEnabled).map(f=>f.key)));
    }catch{
     // A temporary network interruption must not silently grant additional features.
@@ -93,9 +100,11 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
  },[loading,error,featuresReady]);
  const roles=access.roles.map(r=>r.toUpperCase());
  const resolvedRole=staffRole(roles);
- const home=roleHome(resolvedRole);
+ const selfService=serviceType==="SELF_SERVICE_DINE_IN";
+ const canPickup=features.has("GUEST_ORDERING")&&access.permissions.includes("kitchen:operate");
+ const home=selfService?"/staff/pickup":roleHome(resolvedRole);
  const roleFeature=resolvedRole==="KITCHEN"?"KITCHEN_DISPLAY":resolvedRole==="WAITER"?"WAITER_DASHBOARD":null;
- const roleDisabled=!!roleFeature&&!features.has(roleFeature);
+ const roleDisabled=!selfService&&!!roleFeature&&!features.has(roleFeature);
  const manager=resolvedRole==="MANAGER";
  const kitchen=(resolvedRole==="KITCHEN"||manager)&&features.has("KITCHEN_DISPLAY");
  const waiter=(resolvedRole==="WAITER"||manager)&&features.has("WAITER_DASHBOARD");
@@ -117,16 +126,17 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
   ...(cashier&&access.permissions.includes("payments:read")?[
    {href:"/staff/operations/cashier-orders",label:"Billing queue",icon:ClipboardList}]:[])
  ];
- const links=[{href:home,label:resolvedRole==="KITCHEN"?"Kitchen display":resolvedRole==="WAITER"?"Table service":resolvedRole==="CASHIER"?"Cashier overview":"Dashboard",icon:resolvedRole==="KITCHEN"?ChefHat:resolvedRole==="WAITER"?UtensilsCrossed:resolvedRole==="CASHIER"?Wallet:LayoutDashboard},
+ const links=selfService?(canPickup?[{href:"/staff/pickup",label:"Pickup orders",icon:ChefHat}]:[]):[{href:home,label:resolvedRole==="KITCHEN"?"Kitchen display":resolvedRole==="WAITER"?"Table service":resolvedRole==="CASHIER"?"Cashier overview":"Dashboard",icon:resolvedRole==="KITCHEN"?ChefHat:resolvedRole==="WAITER"?UtensilsCrossed:resolvedRole==="CASHIER"?Wallet:LayoutDashboard},
  ...navigation.slice(1).filter(item=>item.href!==home&&allowed(item.href)),...extra].filter(item=>featureAllowed(item.href)).filter((item,index,items)=>items.findIndex(other=>other.href===item.href||other.label===item.label)===index);
  const current=pathname==="/staff"||pathname==="/staff/"?home:pathname;
  const title=links.find(item=>item.href===current)?.label||"Staff workspace";
  const role=manager?"Manager":resolvedRole==="KITCHEN"?"Kitchen staff":resolvedRole==="WAITER"?"Waiter":resolvedRole==="CASHIER"?"Cashier":"Staff";
- useEffect(()=>{if(loading||error||roleDisabled)return;if(pathname==="/staff/dashboard"||pathname==="/staff"||pathname==="/staff/"){router.replace(home);}},[loading,error,roleDisabled,pathname,home,router]);
+ useEffect(()=>{if(loading||error||roleDisabled)return;if(pathname==="/staff/dashboard"||pathname==="/staff"||pathname==="/staff/"||selfService&&canPickup&&pathname===roleHome(resolvedRole)){router.replace(home);}},[loading,error,roleDisabled,pathname,home,router,selfService,canPickup,resolvedRole]);
  function logout(){closeWorkspaceSocket();clearWorkspaceCache();localStorage.removeItem("restaurantos_access_token");localStorage.removeItem("restaurantos_user");router.replace("/login");}
  if(loading||!featuresReady&&!error)return <main className="grid min-h-screen place-items-center text-sm text-[#77796f]"><div className="text-center"><p className="font-semibold">Opening staff workspace…</p>{showSlowMessage&&<><p className="mt-2 text-xs text-[#77796f]">Still connecting securely to your restaurant. Please keep this page open.</p></>}</div></main>;
  if(error)return <main className="grid min-h-screen place-items-center bg-[#f7f7f4] p-6"><div className="max-w-md rounded-2xl border bg-white p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-[#e7764c]"/><h1 className="font-bold">Staff access unavailable</h1><p className="mt-2 text-sm text-[#77796f]">{error}</p><div className="mt-5 flex justify-center gap-2"><button className="rounded-xl border px-4 py-2" onClick={()=>{setLoading(true);setError("");setRetry(n=>n+1);}}>Retry</button><button className="rounded-xl bg-[#1b241f] px-4 py-2 text-white" onClick={logout}>Return to login</button></div></div></main>;
  if(roleDisabled)return <main className="grid min-h-screen place-items-center bg-[#f7f7f4] p-6"><div className="max-w-md rounded-2xl border bg-white p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-[#e7764c]"/><h1 className="text-lg font-bold">Account access disabled</h1><p className="mt-2 text-sm text-[#77796f]">Your {resolvedRole==="KITCHEN"?"Kitchen":"Waiter"} feature is not included in the restaurant&apos;s active plan. Contact your restaurant administrator.</p><button onClick={logout} className="mt-5 rounded-xl bg-[#1b241f] px-5 py-3 text-sm text-white">Return to login</button></div></main>;
+ if(selfService&&!canPickup)return <main className="grid min-h-screen place-items-center p-6"><div className="text-center"><p className="font-semibold">This account cannot manage self-service orders.</p><button type="button" onClick={logout} className="mt-3 underline">Sign out</button></div></main>;
  if(!["/staff/dashboard","/staff","/staff/"].includes(pathname)&&!links.some(item=>item.href===current))return <main className="grid min-h-screen place-items-center p-6"><div className="text-center"><ShieldCheck className="mx-auto mb-3"/><p className="font-semibold">This page is not available for your role.</p><Link className="mt-3 inline-block text-[#d36a45]" href={home}>Go to dashboard</Link></div></main>;
  return <div className="min-h-screen bg-[#f7f7f4] text-[#20241f] lg:flex">
  {open&&<button aria-label="Close navigation" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={()=>setOpen(false)}/>}

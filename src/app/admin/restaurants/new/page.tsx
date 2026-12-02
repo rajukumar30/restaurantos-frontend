@@ -1,4 +1,7 @@
 "use client";
+import OrviloSelect from "@/components/ui/orvilo-select";
+import {pickupApi} from "@/lib/pickup";
+import {restaurantServiceTypes} from "@/lib/restaurant-service-type";
 import IndiaPhoneInput from "@/components/ui/india-phone-input";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
@@ -6,13 +9,13 @@ import { Building2, CheckCircle2, Store, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://restaurantos-backend-kz2r.onrender.com";
+const API = pickupApi;
 
 export default function NewRestaurantPage() {
   const router = useRouter();
   const [token, setToken] = useState("");
   const [authorized, setAuthorized] = useState(false);
-  const [form, setForm] = useState({ restaurantName:"", branchName:"Main branch", ownerName:"", ownerEmail:"", ownerPassword:"", ownerPhone:"", branchPhone:"", addressLine1:"", addressLine2:"", landmark:"", city:"", state:"", postalCode:"", country:"India" });
+  const [form, setForm] = useState({ restaurantName:"", serviceType:"TABLE_SERVICE", branchName:"Main branch", ownerName:"", ownerEmail:"", ownerPassword:"", ownerPhone:"", branchPhone:"", addressLine1:"", addressLine2:"", landmark:"", city:"", state:"", postalCode:"", country:"India" });
   const [error, setError] = useState("");
   const [created, setCreated] = useState<{tenantId:string;branchId:string;slug:string;subdomain:string;restaurantUrl:string}|null>(null);
   const [loading, setLoading] = useState(false);
@@ -102,7 +105,7 @@ export default function NewRestaurantPage() {
 
       setCreated(payload.data);
       setConfirmPassword("");
-      setForm({ restaurantName:"", branchName:"Main branch", ownerName:"", ownerEmail:"", ownerPassword:"", ownerPhone:"", branchPhone:"", addressLine1:"", addressLine2:"", landmark:"", city:"", state:"", postalCode:"", country:"India" });
+      setForm({ restaurantName:"", serviceType:"TABLE_SERVICE", branchName:"Main branch", ownerName:"", ownerEmail:"", ownerPassword:"", ownerPhone:"", branchPhone:"", addressLine1:"", addressLine2:"", landmark:"", city:"", state:"", postalCode:"", country:"India" });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally { submittingRef.current = false; setLoading(false); }
@@ -120,6 +123,13 @@ export default function NewRestaurantPage() {
         <section className="panel p-5 sm:p-7"><div className="flex items-center gap-3 mb-6"><div className="h-10 w-10 rounded-xl bg-[#f5eee5] text-[#d56a45] grid place-items-center"><Store size={18}/></div><div><h2 className="font-bold">Restaurant details</h2><p className="text-xs text-[#99998f] mt-1">The tenant workspace shared by all branches.</p></div></div>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Restaurant name" value={form.restaurantName} onChange={v=>update("restaurantName",v)} placeholder="e.g. The Green Table" required/>
+            <div className="text-xs font-semibold">
+              <label htmlFor="onboarding-service-type">Restaurant service type</label>
+              <OrviloSelect id="onboarding-service-type" value={form.serviceType} onChange={event=>update("serviceType",event.target.value)} className="mt-2 w-full rounded-xl border bg-[#fffefa] px-4 py-3 text-sm">
+                {restaurantServiceTypes.map(option=><option value={option.value} key={option.value}>{option.label}</option>)}
+              </OrviloSelect>
+              <span className="mt-2 block text-[#657168]">{restaurantServiceTypes.find(option=>option.value===form.serviceType)?.description}</span>
+            </div>
             <Field label="First branch name" value={form.branchName} onChange={v=>update("branchName",v)} placeholder="e.g. Sector 62" required/>
             <label className="block text-xs font-semibold">Branch phone<IndiaPhoneInput mobile={false} className="mt-2 w-full rounded-xl border bg-[#fffefa] px-4 py-3 text-sm" value={form.branchPhone} onChange={v=>update("branchPhone",v)}/></label>
 
