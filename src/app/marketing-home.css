@@ -168,9 +168,10 @@
   .home-hero { grid-template-columns: minmax(0, 1fr); gap: 21px; padding-top: 25px; }
   .home-hero h1 { max-width: 15ch; font-size: clamp(46px, 10.5vw, 72px); text-wrap: balance; margin-block: 10px; }
   .home-hero .marketing-lede { max-width: 42ch; font-size: 15px; }
-  .home-hero .marketing-actions { margin-top: 14px; }
-  .service-demo-stage { min-height: 280px; }
-  .service-demo-display { inset: 48px 5% 57px 34%; }
+  .home-hero .marketing-actions { margin-top: 14px; gap: 8px; }
+  .home-hero .marketing-actions .marketing-button { gap: 7px; padding-inline: 11px; font-size: 13px; }
+  .service-demo-stage { min-height: 320px; }
+  .service-demo-display { inset: 46px 5% 65px 34%; }
   .service-demo-phone img { height: clamp(64px, 17vw, 90px); }
   .home-owner-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-owner-team { grid-column: 1 / -1; }
