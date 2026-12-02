@@ -25,3 +25,10 @@ test("public navigation derives active location from URL and has a dismissible m
  assert.ok(nav.includes('["/","Home"]'));
  assert.ok(nav.includes('aria-label="Close navigation"'));
 });
+
+test("public header keeps branding free of current page labels",()=>{
+ const nav=fs.readFileSync("src/components/public-navigation.tsx","utf8");
+ assert.ok(nav.includes('<div className="public-nav-brand-group">{brand}</div>'));
+ assert.ok(!nav.includes("public-nav-location"));
+ assert.ok(nav.includes('aria-current={active?"page":undefined}'));
+});

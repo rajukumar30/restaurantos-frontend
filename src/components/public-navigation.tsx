@@ -31,7 +31,7 @@ export function PublicNavigation({brand,path,links}:{brand:ReactNode;path:string
  }
  return <header className="marketing-header public-nav-header">
   <div className="marketing-wrap marketing-header-inner">
-   <div className="public-nav-brand-group">{brand}<span className="public-nav-location"><span aria-hidden="true"/> {currentLabel}</span></div>
+   <div className="public-nav-brand-group">{brand}</div>
    <nav aria-label="Public navigation" className="public-desktop-links">{primary.map(item=>pageLink(item))}
     <button type="button" className={"public-more-button"+(secondaryActive?" is-current":"")} aria-expanded={open} aria-haspopup="dialog" aria-controls="public-nav-dialog" onClick={show}>{secondaryActive?currentLabel:"More"}<ChevronDown size={14} aria-hidden="true"/></button>
    </nav>
