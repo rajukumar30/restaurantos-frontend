@@ -1,7 +1,7 @@
 "use client";
 import {Utensils,ArrowRight,MapPin,Clock3,Phone} from "lucide-react";
 import {type Branding,safeImage} from "@/lib/guest-branding";
-export function GuestBrandHero({branding:b,tableName,onExplore,compact=false}:{branding:Branding;tableName?:string;onExplore?:()=>void;compact?:boolean}){
+export function GuestBrandHero({branding:b,tableName,onExplore,compact=false,fallbackText}:{branding:Branding;tableName?:string;onExplore?:()=>void;compact?:boolean;fallbackText?:string}){
  const photo=b.bannerUrl.startsWith("blob:")?b.bannerUrl:safeImage(b.bannerUrl);
  if(!b.showBanner)return <div className="mb-5"><h1 className="text-2xl font-bold">{b.displayName}</h1>{b.slogan&&<p className="mt-2 text-sm text-[var(--guest-muted)]">{b.slogan}</p>}{onExplore&&<button type="button" onClick={onExplore} className="guest-cta mt-4">Explore menu <ArrowRight size={16}/></button>}</div>;
  return <section className={"guest-hero relative mb-6 isolate overflow-hidden "+(compact?"":"guest-hero-full")} style={{borderRadius:"var(--guest-radius)",background:"var(--guest-primary)",color:"var(--guest-primary-text)"}}>
@@ -9,7 +9,7 @@ export function GuestBrandHero({branding:b,tableName,onExplore,compact=false}:{b
   <div className={compact?"relative px-5 py-5":"relative px-5 py-7 sm:px-8 sm:py-9"} style={photo?{color:"#FFFFFF"}:undefined}>
    <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-current px-3 py-1 text-[10px] font-semibold tracking-wide"><Utensils size={12}/>{tableName||"Welcome"}</div>
    <h1 className={compact?"max-w-[24ch] text-[23px] font-bold leading-tight":"max-w-[20ch] text-[30px] font-bold leading-[1.14] sm:text-4xl"}>{b.bannerTitle||(compact?b.displayName:"Good food. Great moments.")}</h1>
-   <p className="mt-3 max-w-[32ch] text-sm leading-6">{b.bannerText||b.slogan||(compact?"Explore our menu and order at your table.":"Explore our menu and enjoy something delicious.")}</p>
+   <p className="mt-3 max-w-[32ch] text-sm leading-6">{b.bannerText||b.slogan||fallbackText||(compact?"Explore our menu and order at your table.":"Explore our menu and enjoy something delicious.")}</p>
    {onExplore&&<button type="button" onClick={onExplore} className="guest-cta mt-5">Explore menu <ArrowRight size={17}/></button>}
   </div>
  </section>;
