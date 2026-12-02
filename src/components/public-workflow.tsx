@@ -1,4 +1,4 @@
-import {ArrowRight, ChefHat, CircleCheck, ClipboardList, QrCode, ReceiptText, Smartphone, Utensils} from "lucide-react";
+import {ArrowRight, ChefHat, CircleCheck, ClipboardList, QrCode, ReceiptText, Smartphone} from "lucide-react";
 
 export const restaurantWorkflow = [
   {title: "Guests order from the table", label: "QR ordering", Icon: QrCode, text: "Guests scan the table’s QR code, browse your menu, and order in their phone’s browser."},
@@ -51,25 +51,6 @@ export function ProductExample({kind}: {kind: "menu" | "kitchen" | "bill"}) {
         <div className="marketing-example-line"><span>Order #024</span><b>₹380</b></div>
         <div className="marketing-example-line"><span>Order #031</span><b>₹180</b></div>
         <div className="marketing-example-total">Total due <b>₹560</b></div>
-      </div>
-    </div>
-  );
-}
-
-export function ExampleTicket() {
-  return (
-    <div className="marketing-ticket" aria-label="Example workflow for table 04">
-      <div className="marketing-ticket-head">
-        <span className="marketing-ticket-icon"><Utensils size={18} aria-hidden="true" /></span>
-        <div><strong>Table 04</strong><small>Example order</small></div>
-        <span className="marketing-ticket-number">#024</span>
-      </div>
-      <div className="marketing-ticket-status">
-        <span><QrCode size={15} aria-hidden="true" /> QR order</span>
-        <ArrowRight size={13} className="marketing-ticket-arrow" aria-hidden="true" />
-        <span><ChefHat size={16} aria-hidden="true" /> Kitchen</span>
-        <ArrowRight size={13} className="marketing-ticket-arrow" aria-hidden="true" />
-        <span><ReceiptText size={15} aria-hidden="true" /> Table bill</span>
       </div>
     </div>
   );

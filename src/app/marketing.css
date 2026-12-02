@@ -66,23 +66,6 @@
 .marketing h2 { font-size: clamp(37px, 4.3vw, 61px); line-height: 1; }
 .marketing h1 em { color: var(--m-rust); }
 .marketing-lede { max-width: 55ch; color: var(--m-muted); font-size: 17px; line-height: 1.6; }
-.marketing-hero { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: clamp(28px, 4vw, 60px); padding-block: clamp(42px, 6vw, 90px) clamp(60px, 7vw, 100px); }
-.marketing-hero h1 { margin-block: 18px 20px; }
-.marketing-hero-photo { position: relative; aspect-ratio: 1.27; overflow: hidden; border-radius: 16px; background: #77614a; }
-.marketing-hero-photo img { object-fit: cover; object-position: 57% center; }
-.marketing-hero-visual { position: relative; min-width: 0; }
-.marketing-ticket {
-  position: absolute; z-index: 1; bottom: -22px; left: -22px; max-width: calc(100% + 10px);
-  padding: 15px; border: 1px solid #e6e1d6; border-radius: 13px; background: #fffcf5; box-shadow: 0 14px 35px #202b2126;
-}
-.marketing-ticket-head { display: flex; align-items: center; gap: 9px; margin-bottom: 11px; }
-.marketing-ticket-head strong, .marketing-ticket-head small { display: block; }
-.marketing-ticket-head small, .marketing-ticket-number { color: var(--m-muted); font-size: 11px; }
-.marketing-ticket-number { margin-left: auto; }
-.marketing-ticket-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: #e7eddd; color: var(--m-green); }
-.marketing-ticket-status, .marketing-ticket-status span { display: flex; align-items: center; gap: 5px; }
-.marketing-ticket-status { padding-top: 10px; border-top: 1px solid var(--m-line); }
-.marketing-ticket-status span { background: #eef1e7; padding: 6px; border-radius: 5px; white-space: nowrap; font-size: 11px; font-weight: 750; }
 
 .marketing-section { padding-block: clamp(44px, 6vw, 83px); }
 .marketing-workflow { background: var(--m-soft); }
@@ -96,12 +79,9 @@
 .marketing-flow-icon { flex: none; display: grid; place-items: center; width: 43px; height: 43px; color: var(--m-green); background: #e9eee0; border-radius: 9px; }
 .marketing h3 { font-size: 17px; font-weight: 800; }
 .marketing-flow-card h3 { margin-block: 15px 5px; }
-.marketing-flow-card p, .marketing-setup li p, .marketing-owner li p { color: var(--m-muted); font-size: 14px; line-height: 1.6; }
+.marketing-flow-card p, .marketing-setup li p { color: var(--m-muted); font-size: 14px; line-height: 1.6; }
 
-.marketing-owner, .marketing-feature-row, .marketing-setup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(25px, 6vw, 95px); align-items: center; }
-.marketing-owner h2, .marketing-feature-row h2, .marketing-setup h2 { margin-block: 10px 15px; }
-.marketing-owner ul { display: grid; gap: 16px; padding: 0; margin-block: 22px 10px; }
-.marketing-owner li { display: flex; gap: 12px; align-items: center; }
+.marketing-feature-row, .marketing-setup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(25px, 6vw, 95px); align-items: center; }
 .marketing-example { display: grid; place-items: center; padding: clamp(20px, 5vw, 48px); border-radius: 16px; background: #e6eadb; }
 .marketing-example-kitchen { background: #314b37; }
 .marketing-example-bill { background: #f4e2d5; }
@@ -119,6 +99,7 @@
 .marketing-feature-list { padding-bottom: clamp(40px, 5.5vw, 76px); }
 .marketing-feature-row { border-top: 1px solid var(--m-line); padding-block: 30px; }
 .marketing-feature-row:nth-child(even) > figure { order: -1; }
+.marketing-feature-row h2, .marketing-setup h2 { margin-block: 10px 15px; }
 .marketing-setup { align-items: start; }
 .marketing-setup ol { display: grid; gap: 18px; list-style: none; padding: 0; }
 .marketing-setup li { display: flex; gap: 14px; }
@@ -159,20 +140,14 @@
 
 @media (max-width: 1050px) {
   .marketing-wrap { width: calc(100% - 64px); }
-  .marketing-hero-break { display: none; }
 }
 @media (max-width: 770px) {
   .marketing-wrap { width: calc(100% - 36px); }
   .marketing-header-inner { flex-wrap: wrap; gap: 3px 14px; padding-top: 11px; }
   .marketing-header nav { order: 3; flex: 1 0 100%; justify-content: space-between; gap: 4px; border-top: 1px solid var(--m-line); margin-top: 6px; font-size: 13px; }
   .marketing-header-actions { gap: 12px; font-size: 13px; }
-  .marketing-hero { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .marketing-hero h1 { max-width: 14ch; font-size: clamp(50px, 12vw, 75px); text-wrap: balance; }
-  .marketing-hero-photo { aspect-ratio: 1.47; }
-  .marketing-ticket { left: 11px; }
-  .marketing-owner, .marketing-feature-row, .marketing-setup, .marketing-faq { grid-template-columns: minmax(0, 1fr); }
+  .marketing-feature-row, .marketing-setup, .marketing-faq { grid-template-columns: minmax(0, 1fr); }
   .marketing-feature-row:nth-child(even) > figure { order: 0; }
-  .marketing-owner-preview { order: 1; }
   .marketing-flow-grid, .marketing-plan-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 375px) {
@@ -182,8 +157,6 @@
   .marketing-button-small { padding-inline: 8px; font-size: 12px; }
   .marketing-actions { gap: 8px; }
   .marketing-actions .marketing-button { padding-inline: 10px; }
-  .marketing-ticket { left: 6px; padding: 10px; max-width: calc(100% - 12px); }
-  .marketing-ticket-status span { padding-inline: 4px; }
 }
 .marketing-auth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: clamp(24px, 6vw, 85px); max-width: 980px; align-items: center; padding-block: clamp(40px, 7vw, 90px); }
 .marketing-auth h1 { font-size: clamp(40px, 4.5vw, 57px); }
