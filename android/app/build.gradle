@@ -3,8 +3,8 @@ plugins { id 'com.android.application' }
 def signingFile = System.getenv('ORVILO_SIGNING_STORE')
 def signingPassword = System.getenv('ORVILO_SIGNING_STORE_PASSWORD')
 def signingAlias = System.getenv('ORVILO_SIGNING_KEY_ALIAS')
-def keyPassword = System.getenv('ORVILO_SIGNING_KEY_PASSWORD')
-def releaseSigning = signingFile && signingPassword && signingAlias && keyPassword
+def releaseKeyPassword = System.getenv('ORVILO_SIGNING_KEY_PASSWORD')
+def releaseSigning = signingFile && signingPassword && signingAlias && releaseKeyPassword
 
 android {
     namespace 'com.orvilo.business'
@@ -23,7 +23,7 @@ android {
                 storeFile file(signingFile)
                 storePassword signingPassword
                 keyAlias signingAlias
-                keyPassword keyPassword
+                keyPassword releaseKeyPassword
             }
         }
     }
