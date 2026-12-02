@@ -9,6 +9,7 @@ const links = [
   ["/pricing", "Pricing"],
   ["/security", "Security"],
   ["/faq", "FAQ"],
+  ["/about", "About"],
 ] as const;
 
 export function PublicBrand() {
@@ -36,7 +37,7 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
             <div id="public-menu" popover="auto">
               <nav aria-label="Mobile navigation">
                 {links.map(([href,label]) => <Link key={href} href={href} aria-current={path===href?"page":undefined}>{label}</Link>)}
-                <Link href="/explore">Product tour</Link><Link href="/about">About</Link><Link href="/login">Sign in</Link>
+                <Link href="/explore">Product tour</Link><Link href="/login">Sign in</Link>
               </nav>
             </div>
           </div>
