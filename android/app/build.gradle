@@ -6,6 +6,8 @@ def signingAlias = System.getenv('ORVILO_SIGNING_KEY_ALIAS')
 def releaseKeyPassword = System.getenv('ORVILO_SIGNING_KEY_PASSWORD')
 def releaseSigning = signingFile && signingPassword && signingAlias && releaseKeyPassword
 
+def buildVersionCode = (System.getenv('ORVILO_VERSION_CODE') ?: '1').toInteger()
+
 android {
     namespace 'com.orvilo.business'
     compileSdk 36
@@ -14,7 +16,7 @@ android {
         applicationId 'com.orvilo.business'
         minSdk 24
         targetSdk 36
-        versionCode (System.getenv('ORVILO_VERSION_CODE') ?: '1').toInteger()
+        versionCode = buildVersionCode
         versionName '0.1.0'
     }
     signingConfigs {
