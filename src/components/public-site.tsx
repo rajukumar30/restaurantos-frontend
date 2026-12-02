@@ -3,10 +3,11 @@ import {ArrowRight, Menu, UtensilsCrossed} from "lucide-react";
 import type {ReactNode} from "react";
 
 const links = [
-  ["/features", "Features"],
-  ["/explore", "Product tour"],
+  ["/features", "Product"],
+  ["/solutions", "Solutions"],
   ["/how-it-works", "How it works"],
   ["/pricing", "Pricing"],
+  ["/security", "Security"],
   ["/faq", "FAQ"],
 ] as const;
 
@@ -30,12 +31,12 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
           </nav>
           <div className="marketing-header-actions">
             <Link href="/login">Sign in</Link>
-            <Link href="/join" className="marketing-button marketing-button-small">Request early access</Link>
+            <Link href="/join" className="marketing-button marketing-button-small">Get started <ArrowRight size={14} aria-hidden="true"/></Link>
             <button type="button" className="mobile-menu-trigger" popoverTarget="public-menu" aria-label="Open navigation"><Menu size={20}/></button>
             <div id="public-menu" popover="auto">
               <nav aria-label="Mobile navigation">
                 {links.map(([href,label]) => <Link key={href} href={href} aria-current={path===href?"page":undefined}>{label}</Link>)}
-                <Link href="/login">Sign in</Link>
+                <Link href="/explore">Product tour</Link><Link href="/about">About</Link><Link href="/login">Sign in</Link>
               </nav>
             </div>
           </div>
@@ -46,7 +47,7 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
         <div className="marketing-wrap">
           <div className="marketing-footer-row">
             <div><PublicBrand /><p>One connected workspace for restaurant teams.</p><Link className="marketing-text-link" href="/join">Request early access <ArrowRight size={16}/></Link></div>
-            <nav aria-label="Footer navigation"><div><strong>Product</strong>{links.slice(0,3).map(([href,label])=><Link href={href} key={href}>{label}</Link>)}</div><div><strong>Get started</strong>{links.slice(3).map(([href,label])=><Link href={href} key={href}>{label}</Link>)}<Link href="/login">Sign in</Link></div></nav>
+            <nav aria-label="Footer navigation"><div><strong>Product</strong>{links.slice(0,3).map(([href,label])=><Link href={href} key={href}>{label}</Link>)}<Link href="/explore">Product tour</Link></div><div><strong>Company</strong><Link href="/about">About Orvilo</Link><Link href="/security">Security</Link><Link href="/faq">FAQ</Link></div><div><strong>Get started</strong><Link href="/pricing">Pricing</Link><Link href="/join">Early access</Link><Link href="/login">Sign in</Link></div></nav>
           </div>
           <p className="marketing-copyright">© {new Date().getFullYear()} Orvilo</p>
         </div>
