@@ -4,6 +4,7 @@ import type {ReactNode} from "react";
 
 const links = [
   ["/features", "Features"],
+  ["/explore", "Product tour"],
   ["/how-it-works", "How it works"],
   ["/pricing", "Pricing"],
   ["/faq", "FAQ"],
@@ -12,7 +13,7 @@ const links = [
 export function PublicBrand() {
   return (
     <Link href="/" className="marketing-brand" aria-label="Orvilo home">
-      <span><UtensilsCrossed size={17} aria-hidden="true" /></span>Orvilo
+      <span><UtensilsCrossed size={17} aria-hidden="true" /></span>Orvilo<span className="brand-dot" aria-hidden="true"/>
     </Link>
   );
 }
@@ -44,11 +45,8 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
       <footer className="marketing-footer">
         <div className="marketing-wrap">
           <div className="marketing-footer-row">
-            <div><PublicBrand /><p>Restaurant management software for dine-in teams.</p></div>
-            <nav aria-label="Footer navigation">
-              {links.map(([href, label]) => <Link href={href} key={href}>{label}</Link>)}
-              <Link href="/join">Request early access</Link><Link href="/login">Sign in</Link>
-            </nav>
+            <div><PublicBrand /><p>One connected workspace for restaurant teams.</p><Link className="marketing-text-link" href="/join">Request early access <ArrowRight size={16}/></Link></div>
+            <nav aria-label="Footer navigation"><div><strong>Product</strong>{links.slice(0,3).map(([href,label])=><Link href={href} key={href}>{label}</Link>)}</div><div><strong>Get started</strong>{links.slice(3).map(([href,label])=><Link href={href} key={href}>{label}</Link>)}<Link href="/login">Sign in</Link></div></nav>
           </div>
           <p className="marketing-copyright">© {new Date().getFullYear()} Orvilo</p>
         </div>
