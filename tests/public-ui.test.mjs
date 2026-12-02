@@ -8,9 +8,9 @@ test("all application single-select controls use the shared Orvilo component",()
  assert.deepEqual(native,[]);
 });
 test("public website provides real dedicated pages and plan handoff",()=>{
- for(const route of ["features","pricing","how-it-works","faq","join","register","login"])assert.ok(fs.existsSync("src/app/"+route+"/page.tsx"));
+ for(const route of ["features","pricing","how-it-works","faq","join","register","login","explore","solutions","security","about"])assert.ok(fs.existsSync("src/app/"+route+"/page.tsx"));
  const shell=fs.readFileSync("src/components/public-site.tsx","utf8");
- for(const route of ["features","pricing","how-it-works","faq"])assert.ok(shell.includes('"/'+route+'"'));
+ for(const route of ["features","pricing","how-it-works","faq","solutions","security","about","explore"])assert.ok(shell.includes('"/'+route+'"'));
  assert.ok(fs.readFileSync("src/app/pricing/pricing-catalogue.tsx","utf8").includes("/join?plan="));
  assert.ok(fs.readFileSync("src/app/join/page.tsx","utf8").includes('params.get("plan")'));
 });

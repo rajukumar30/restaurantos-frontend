@@ -81,9 +81,9 @@ export function ServiceTour() {
 
 export function PublicShowcase(){
   const [role,setRole]=useState<Role>("Owner");
-  return <section className="team-band"><div className="marketing-wrap"><p className="marketing-label">02 / The connected team</p><h2>A workspace for every role.</h2><p className="marketing-lede mt-3">Explore illustrative views of the people who keep a restaurant moving.</p>
+  return <section className="team-band"><div className="marketing-wrap"><p className="marketing-label">03 / The connected team</p><h2>A workspace for every role.</h2><p className="marketing-lede mt-3">Explore illustrative views of the people who keep a restaurant moving.</p>
     <div className="role-picker" role="group" aria-label="Restaurant roles">{roles.map(name=><button key={name} aria-pressed={name===role} onClick={()=>setRole(name)}>{name}</button>)}</div>
-    <div className="team-feature"><div><h3>{role}</h3><p>{panels[role]}</p><Link href="/explore">Explore all panels →</Link></div><div className="team-screen"><Panel role={role}/></div></div></div></section>;
+    <div className="team-feature"><div><h3>{role}</h3><p>{panels[role]}</p><Link href="/explore">Explore all panels →</Link></div><div className="team-screen"><Panel role={role}/><p className="marketing-caption">Illustrative product view</p></div></div></div></section>;
 }
 export function PanelGallery(){
   return <div className="gallery">{roles.map(role=><section key={role}><h2>{role}</h2><p>{panels[role]}</p><Panel role={role}/></section>)}</div>;

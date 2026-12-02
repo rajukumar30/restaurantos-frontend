@@ -28,18 +28,18 @@ export default function Features() {
     <PublicIntro eyebrow="Features" title="The tools your restaurant needs during service." description="See what Orvilo looks like for a guest, a kitchen team, and a cashier. Features depend on your approved plan." />
     <section className="marketing-wrap marketing-feature-list" aria-label="Restaurant service tools">
       {serviceTools.map(({kind,label,title,text}) => (
-        <article key={kind} className="marketing-feature-row">
+        <article key={kind} id={kind==="menu"?"guest":kind} className="marketing-feature-row">
           <div><p className="marketing-label">{label}</p><h2>{title}</h2><p className="marketing-lede">{text}</p></div>
           <figure>{kind==="bill"?<ProductExample kind={kind}/>:<div className={"marketing-product-image "+(kind==="menu"?"marketing-product-phone":"")}><Image src={kind==="menu"?"/marketing/guest-view.webp":"/marketing/kitchen-view.webp"} width={kind==="menu"?360:1200} height={kind==="menu"?470:820} sizes="(max-width: 770px) 90vw, 50vw" alt={label+" illustrative interface"}/></div>}<figcaption className="marketing-caption">Illustrative product view</figcaption></figure>
         </article>
       ))}
     </section>
-    <section className="marketing-wrap marketing-owner-feature"><div><p className="marketing-label">For restaurant owners</p><h2>See the business behind the service.</h2><p className="marketing-lede">Manage your menu, team and activity from one workspace.</p><Link className="marketing-text-link" href="/explore">Explore the workspaces <ArrowRight size={17}/></Link></div><div className="marketing-product-image"><Image src="/marketing/owner-view.webp" width={1200} height={820} sizes="(max-width: 770px) 90vw, 50vw" alt="Illustrative owner dashboard"/></div></section><section className="marketing-section marketing-workflow"><div className="marketing-wrap">
+    <section className="marketing-wrap marketing-owner-feature"><div><p className="marketing-label">For restaurant owners</p><h2>See the business behind the service.</h2><p className="marketing-lede">Manage your menu, team and activity from one workspace.</p><Link className="marketing-text-link" href="/explore">Explore the workspaces <ArrowRight size={17}/></Link></div><div className="marketing-product-image"><Image src="/marketing/owner-view.webp" width={1200} height={820} sizes="(max-width: 770px) 90vw, 50vw" alt="Illustrative owner dashboard"/></div></section><section id="management" className="marketing-section marketing-workflow"><div className="marketing-wrap">
       <div className="marketing-section-heading"><h2>Manage what happens behind the scenes.</h2></div>
       <div className="marketing-flow-grid">
         {ownerTools.map(({Icon,title,text}) => <article className="marketing-flow-card" key={title}><span className="marketing-flow-icon"><Icon size={22} aria-hidden="true" /></span><h3>{title}</h3><p>{text}</p></article>)}
       </div>
     </div></section>
-    <PublicCTA />
+    <section className="marketing-wrap public-detail-section"><p className="marketing-label">More owner tools</p><h2>Manage the complete restaurant.</h2><div className="public-detail-grid">{[{title:"Analytics & reports",text:"Review date-range reports, recorded collections, top dishes and peak hours."},{title:"Menu & website",text:"Manage categories, dish photos, availability, logo and guest menu appearance."},{title:"Customer activity & feedback",text:"Explore masked guest-number activity, repeat visits and reviews from paid dining visits. Loyalty rewards are not enabled yet."},{title:"Promotions & offers",text:"Configure coupon eligibility, dates, minimum bill, maximum discount and per-contact usage limits. Final discounts are validated at checkout; guest phone numbers are unverified."},{title:"Tables, staff & permissions",text:"Create QR codes, configure ordering controls and assign staff roles and branches."},{title:"Plans & invoices",text:"Review approved features and subscription invoices. Automatic subscription renewal is not promised."}].map(({title,text})=><article key={title}><h2>{title}</h2><p>{text}</p></article>)}</div></section><PublicCTA />
   </main></PublicShell>;
 }
