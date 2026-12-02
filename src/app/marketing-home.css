@@ -1,186 +1,28 @@
-.home-hero {
-  display: grid;
-  grid-template-columns: minmax(0, .72fr) minmax(0, 1.28fr);
-  align-items: center;
-  gap: clamp(26px, 4vw, 62px);
-  padding-block: clamp(36px, 4.5vw, 67px) clamp(40px, 5vw, 76px);
-}
-.home-hero h1 { font-size: clamp(55px, 6vw, 86px); margin-block: 17px 16px; }
-.home-hero h1 em { display: block; }
-.home-hero .marketing-lede { max-width: 31ch; }
-.home-apply-note { color: var(--m-muted); font-size: 13px; margin-top: 13px; }
-.home-demo-anchor { scroll-margin-top: 18px; min-width: 0; }
-.service-demo {
-  position: relative;
-  margin: 0;
-  border-radius: 17px;
-  background: #f2f2e8;
-  box-shadow: 0 16px 45px #242c211d;
-  border: 1px solid #dbdfd2;
-}
-.service-demo figcaption {
-  z-index: 2;
-  position: absolute;
-  top: 15px;
-  left: 15px;
-  padding: 6px 10px;
-  border-radius: 5px;
-  background: #fdf1dc;
-  color: #283827;
-  font-size: 12px;
-  font-weight: 800;
-}
-.service-demo-stage {
-  isolation: isolate;
-  position: relative;
-  min-height: 335px;
-  width: 100%;
-  aspect-ratio: 1.56;
-  border-radius: 16px 16px 0 0;
-  overflow: hidden;
-  background: #4d4332;
-}
-.service-demo-photo { object-fit: cover; object-position: 49% center; z-index: -2; }
-.service-demo-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(100deg, transparent 20%, #1725196b 100%), linear-gradient(0deg, #111b13bf, transparent 35%);
-}
-.service-demo-display {
-  display: grid;
-  place-items: center;
-  position: absolute;
-  inset: 46px 7% 65px 40%;
-  min-width: 0;
-}
-.service-demo-screen {
-  display: grid;
-  gap: 7px;
-  width: min(100%, 250px);
-  padding: 13px;
-  color: #253326;
-  background: #fffcf5;
-  border: 1px solid #fbf4e4;
-  border-radius: 12px;
-  box-shadow: 0 18px 36px #111d1490;
-  animation: service-demo-enter .36s ease-out both;
-  font-size: 13px;
-}
-.service-demo-phone { width: min(100%, 210px); border: 4px solid #343c2e; border-radius: 20px; padding: 10px; }
-.service-demo-phone img { display: block; width: 100%; height: clamp(64px, 8.5vw, 117px); border-radius: 7px; object-fit: cover; }
-.service-demo-screen-head, .service-demo-item, .service-demo-result {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.service-demo-screen-head { border-bottom: 1px solid #e4e1d4; padding-bottom: 7px; }
-.service-demo-screen-head svg { color: #47674c; flex-shrink: 0; }
-.service-demo-item { justify-content: space-between; }
-.service-demo-item small { color: var(--m-muted); }
-.service-demo-dish { display: grid; gap: 3px; background: #f3efdf; padding: 9px; border-radius: 7px; }
-.service-demo-dish span { color: #765316; font-size: 11px; font-weight: 750; }
-.service-demo-result { justify-content: space-between; padding: 7px 8px; border-radius: 6px; background: #e6eddb; font-size: 12px; font-weight: 800; }
-.service-demo-receipt .service-demo-result { background: #293e2d; color: white; }
-.service-demo-play {
-  position: absolute;
-  left: 15px;
-  bottom: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 42px;
-  padding: 8px 12px;
-  border-radius: 7px;
-  color: #263725;
-  background: #ffd9b4;
-  font-size: 13px;
-  font-weight: 800;
-}
-.service-demo-play:hover { background: #ffe8cc; }
-.service-demo-play:focus-visible { outline-color: #ffe8cc; }
-.service-demo-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; padding: 7px; }
-.service-demo-controls button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 48px;
-  padding: 7px 4px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 750;
-  color: #394639;
-}
-.service-demo-controls button:hover { background: #e6ebdc; }
-.service-demo-controls button[aria-pressed="true"] { color: #fff; background: #293f2e; }
-.service-demo-controls svg { flex-shrink: 0; }
-@keyframes service-demo-enter {
-  from { opacity: .2; transform: translateY(12px) scale(.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .service-demo-screen { animation: none; }
-}
-
-.home-workflow { border-top: 1px solid var(--m-line); }
-.home-next { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: clamp(24px, 5vw, 74px); }
-.home-next h2 { margin-bottom: 12px; }
-.home-pricing { align-self: start; padding: clamp(22px, 3.8vw, 49px); border: 1px solid var(--m-line); border-radius: 16px; background: #fffdf8; }
-.home-pricing p { color: var(--m-muted); max-width: 38ch; line-height: 1.6; }
-.home-pricing .marketing-text-link { margin-top: 9px; }
-.home-next + .marketing-cta-wrap { padding-top: 0; }
-
-.home-owner-section { padding-block: clamp(27px, 4.6vw, 65px); background: #e9eddf; }
-.home-owner-head { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 5px 20px; margin-bottom: 19px; }
-.home-owner-head h2 { margin-top: 6px; }
-.home-owner-board {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr .65fr;
-  gap: 11px;
-  padding: 12px;
-  border-radius: 16px;
-  background: #2e4434;
-}
-.home-owner-board > div { min-width: 0; padding: clamp(12px, 1.8vw, 23px); background: #fffdf6; border-radius: 9px; }
-.home-owner-board h3 { display: flex; align-items: center; gap: 7px; margin-bottom: 13px; font-size: 14px; }
-.home-owner-tables { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
-.home-owner-tables li { display: grid; justify-items: start; gap: 2px; padding: 7px; border-radius: 6px; background: #e2eddc; color: #374a32; font-size: 11px; }
-.home-owner-tables [data-tone="progress"] { background: #f5ead0; color: #684b1a; }
-.home-owner-tables [data-tone="served"] { background: #dce9ee; color: #2f5162; }
-.home-owner-tables [data-tone="neutral"] { background: #eae8e0; color: #514e43; }
-.home-owner-tables small { font-size: 10px; }
-.home-owner-sales-total { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
-.home-owner-sales-total strong { font-size: 23px; letter-spacing: -.035em; }
-.home-owner-sales-total span { color: #525f53; font-size: 11px; }
-.home-owner-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; height: 86px; padding-bottom: 14px; margin-top: 8px; }
-.home-owner-chart > div { position: relative; display: flex; align-items: end; justify-content: center; min-width: 0; }
-.home-owner-chart i { background: #61805f; width: 75%; max-width: 33px; border-radius: 4px 4px 0 0; }
-.home-owner-chart div:nth-child(6) i { background: #a7412c; }
-.home-owner-chart span { position: absolute; bottom: -15px; color: #525f53; font-size: 10px; }
-.home-owner-team ul { display: flex; flex-wrap: wrap; gap: 7px; }
-.home-owner-team li { padding: 5px 7px; border-radius: 5px; background: #e9eee0; font-size: 12px; font-weight: 750; }
-
-@media (max-width: 770px) {
-  .home-next { grid-template-columns: minmax(0, 1fr); }
-  .home-hero { grid-template-columns: minmax(0, 1fr); gap: 21px; padding-top: 25px; }
-  .home-hero h1 { max-width: 15ch; font-size: clamp(46px, 10.5vw, 72px); text-wrap: balance; margin-block: 10px; }
-  .home-hero .marketing-lede { max-width: 42ch; font-size: 15px; }
-  .home-hero .marketing-actions { margin-top: 14px; gap: 8px; }
-  .home-hero .marketing-actions .marketing-button { gap: 7px; padding-inline: 11px; font-size: 13px; }
-  .service-demo-stage { min-height: 320px; }
-  .service-demo-display { inset: 46px 5% 65px 34%; }
-  .service-demo-phone img { height: clamp(64px, 17vw, 90px); }
-  .home-owner-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-owner-team { grid-column: 1 / -1; }
-}
-@media (max-width: 490px) {
-  .service-demo-controls button { flex-direction: column; gap: 4px; font-size: 11px; }
-  .home-owner-board { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 375px) {
-  .service-demo figcaption, .service-demo-play { left: 9px; }
-  .service-demo-display { left: 27%; }
+.showcase-home {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);gap:clamp(24px,4vw,72px);align-items:center;padding-block:clamp(42px,7vw,108px)}
+.showcase-intro h1 em {display:block}
+.showcase-intro .marketing-actions {align-items:center}
+.showcase {min-width:0;margin:0}
+.showcase-stage {position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1.47;background:#e5e9dd;border-radius:22px;border:1px solid var(--m-line)}
+.showcase-stage[data-role="Guest"] {background:linear-gradient(90deg,#15271a70,#182c1b40),url('/marketing/restaurant-service.webp') center/cover}
+.showcase-shot {object-fit:contain}
+.showcase-stage[data-role="Guest"] .showcase-shot {inset:7% auto auto 9%!important;width:43%!important;height:86%!important;object-fit:fill;border:6px solid #27372b;border-radius:22px;box-shadow:0 15px 35px #12241655}
+.showcase-ticket {position:absolute;width:42%;height:auto;right:7%;bottom:16%;border-radius:12px;box-shadow:0 12px 30px #172a1c44}
+.showcase-expand,.showcase-dialog button {display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#fffdf8;color:#27372b}
+.showcase-expand {position:absolute;right:10px;top:10px;box-shadow:0 1px 6px #27372b33}
+.showcase-switch {display:flex;justify-content:center;gap:4px;margin:15px auto 0;background:#e9ecdf;padding:4px;border-radius:32px;width:fit-content}
+.showcase-switch button {min-height:44px;padding:0 18px;font-weight:700;border-radius:24px}
+.showcase-switch [aria-pressed="true"] {background:var(--m-green);color:white}
+.showcase figcaption {text-align:center;color:var(--m-muted);font-size:14px;margin-top:8px}
+.showcase-dialog {margin:auto;border:0;border-radius:12px;padding:12px;max-width:96vw;max-height:94dvh;overflow:auto}
+.showcase-dialog::backdrop {background:#142319db}
+.showcase-dialog button {position:sticky;top:0;margin-left:auto;border:1px solid var(--m-line)}
+.showcase-dialog img {width:auto;max-height:80dvh;max-width:none}
+@media(max-width:760px){
+.showcase-home {grid-template-columns:1fr;gap:20px;padding-block:28px}
+.showcase-intro h1 {font-size:clamp(49px,10vw,72px)}
+.showcase-intro .marketing-actions {margin-top:16px}
+.showcase-stage {aspect-ratio:1.15}
+.showcase-stage:not([data-role="Guest"]) .showcase-shot {object-fit:cover;object-position:left top;width:175%!important;max-width:none}
+.showcase-stage[data-role="Guest"] .showcase-shot {left:5%!important;width:51%!important}
+.showcase-ticket {width:44%;right:3%}
 }
