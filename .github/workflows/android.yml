@@ -1,0 +1,82 @@
+name: Android APK
+on:
+  push:
+    branches: ["chore/**", main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Build signed release APK and AAB using protected signing secrets
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+jobs:
+  debug:
+    if: github.event_name == 'push' || !inputs.release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build test APK
+        run: gradle -p android :app:assembleDebug :app:lintDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orvilo-business-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/chore/bootstrap')
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+          cache-disabled: true
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build signed release
+        env:
+          SIGNING_STORE_BASE64: ${{ secrets.ORVILO_SIGNING_STORE_BASE64 }}
+          ORVILO_SIGNING_STORE_PASSWORD: ${{ secrets.ORVILO_SIGNING_STORE_PASSWORD }}
+          ORVILO_SIGNING_KEY_ALIAS: ${{ secrets.ORVILO_SIGNING_KEY_ALIAS }}
+          ORVILO_SIGNING_KEY_PASSWORD: ${{ secrets.ORVILO_SIGNING_KEY_PASSWORD }}
+          ORVILO_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$SIGNING_STORE_BASE64"
+          export ORVILO_SIGNING_STORE="$RUNNER_TEMP/orvilo-release.jks"
+          trap 'rm -f "$ORVILO_SIGNING_STORE"' EXIT
+          printf '%s' "$SIGNING_STORE_BASE64" | base64 --decode > "$ORVILO_SIGNING_STORE"
+          unset SIGNING_STORE_BASE64
+          gradle -p android :app:assembleRelease :app:bundleRelease :app:lintRelease --no-daemon
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orvilo-business-signed-release
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7

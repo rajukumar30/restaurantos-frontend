@@ -46,6 +46,7 @@ export default function LoginPage() {
       if (!payload?.success || !payload.data) throw new Error("Login server returned an empty or invalid response. Please retry.");
       if(!(payload.data.authorities??[]).includes("PLATFORM_ADMIN")&&!(payload.data.memberships??[]).length)
         throw new Error("Account disabled or access denied. Contact your restaurant administrator.");
+      if(new URLSearchParams(window.location.search).get("next")==="/business"&&((payload.data.authorities??[]).includes("PLATFORM_ADMIN")||!(payload.data.memberships??[]).length))throw new Error("Orvilo Business is for restaurant owners and staff. Use your restaurant account.");
       localStorage.setItem("restaurantos_access_token", payload.data.accessToken);
       localStorage.setItem("restaurantos_user", JSON.stringify({
         userId: payload.data.userId,

@@ -1,0 +1,50 @@
+plugins { id 'com.android.application' }
+
+def signingFile = System.getenv('ORVILO_SIGNING_STORE')
+def signingPassword = System.getenv('ORVILO_SIGNING_STORE_PASSWORD')
+def signingAlias = System.getenv('ORVILO_SIGNING_KEY_ALIAS')
+def keyPassword = System.getenv('ORVILO_SIGNING_KEY_PASSWORD')
+def releaseSigning = signingFile && signingPassword && signingAlias && keyPassword
+
+android {
+    namespace 'com.orvilo.business'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.orvilo.business'
+        minSdk 24
+        targetSdk 36
+        versionCode (System.getenv('ORVILO_VERSION_CODE') ?: '1').toInteger()
+        versionName '0.1.0'
+    }
+    signingConfigs {
+        if (releaseSigning) {
+            release {
+                storeFile file(signingFile)
+                storePassword signingPassword
+                keyAlias signingAlias
+                keyPassword keyPassword
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+            resValue 'string', 'app_name', 'Orvilo Business (test)'
+        }
+        release {
+            if (releaseSigning) signingConfig signingConfigs.release
+            resValue 'string', 'app_name', 'Orvilo Business'
+            minifyEnabled false
+        }
+    }
+}
+tasks.configureEach {
+    if (name in ['assembleRelease', 'bundleRelease', 'packageRelease'] && !releaseSigning) {
+        doFirst { throw new GradleException('Release signing is required. Configure a protected signing environment.') }
+    }
+}
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}
