@@ -1,6 +1,6 @@
 import type {Metadata} from "next";
 import {PublicCTA, PublicIntro, PublicShell} from "@/components/public-site";
-import {PublicWorkflow} from "@/components/public-workflow";
+import {PublicWorkflow,ProductExample} from "@/components/public-workflow";
 
 export const metadata: Metadata = {title: "How Orvilo Works", description: "Follow a table’s order from QR scan through the kitchen and checkout. Learn how to set up your restaurant."};
 const setup = [
@@ -12,7 +12,7 @@ const setup = [
 export default function HowItWorks() {
   return <PublicShell path="/how-it-works"><main>
     <PublicIntro eyebrow="How it works" title="Follow a table through an entire service." description="See what each person does, from the guest placing an order to the cashier closing the visit." />
-    <section className="marketing-wrap marketing-content-block"><h2>A typical dining visit</h2><PublicWorkflow /></section>
+    <section className="marketing-wrap marketing-content-block"><p className="marketing-label">During service</p><h2>A typical dining visit</h2><div className="marketing-visit-visual"><ProductExample kind="menu"/><ProductExample kind="kitchen"/><ProductExample kind="bill"/></div><p className="marketing-caption mb-5">Illustrative product views</p><PublicWorkflow /></section>
     <section className="marketing-section marketing-workflow"><div className="marketing-wrap marketing-setup">
       <div><p className="marketing-label">Getting started</p><h2>Set up Orvilo at your restaurant.</h2></div>
       <ol>{setup.map(([title, description], index) => <li key={title}><span aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{description}</p></div></li>)}</ol>

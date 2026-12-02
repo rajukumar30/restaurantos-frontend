@@ -1,4 +1,5 @@
 import type {Metadata} from "next";
+import Link from "next/link";
 import {PublicQuestions, publicFAQ} from "@/components/public-faq";
 import {PublicCTA, PublicIntro, PublicShell} from "@/components/public-site";
 
@@ -9,6 +10,6 @@ export default function FAQ() {
     <section className="marketing-wrap marketing-faq">
       {publicFAQ.map(({title, questions}) => <div key={title}><h2>{title}</h2><PublicQuestions questions={questions} /></div>)}
     </section>
-    <PublicCTA />
+    <section className="marketing-wrap marketing-faq-next"><h2>Ready to see it in action?</h2><Link className="marketing-text-link" href="/explore">Explore the product tour →</Link></section><PublicCTA />
   </main></PublicShell>;
 }
