@@ -6,18 +6,25 @@ import {ArrowRight, BellRing, CheckCircle2, ChefHat, CreditCard, Minus, Plus, Re
 import {GuestPageHeader} from "@/components/guest-branding";
 import GuestBottomNav from "@/components/guest-bottom-nav";
 import PickupGuestGuide from "@/components/pickup-guest-guide";
+import PickupPayment, {pickupPaymentNames, type PickupPaymentMethod} from "@/components/pickup-payment";
 import type {GuestDish} from "@/components/guest-dish-card";
 import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, type GuestMenuCategory} from "@/components/guest-menu-views";
 import {guestViewFromUrl, type GuestView} from "@/lib/guest-routes";
-import {brandStyle, resolveBranding, type Branding} from "@/lib/guest-branding";
+import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
 import {PickupError, pickupMoney, pickupRequest, pickupStatus, type PickupOrder} from "@/lib/pickup";
 
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
 type Choice = {itemId: string; quantity: number};
 type Checkout = {keyId: string; gatewayOrderId: string; amountPaise: number; paid: boolean};
 type Session = {token: string; items: Choice[]};
+type PickupView = GuestView | "payment";
 type RazorpayOptions = {
   key: string; order_id: string; amount: number; currency: "INR"; name: string;
+  config: {display: {
+    blocks: {selected: {name: string; instruments: {method: PickupPaymentMethod}[]}};
+    sequence: ["block.selected"]; preferences: {show_default_blocks: false};
+  }};
+  theme: {color: string};
   handler: (result: {razorpay_payment_id: string}) => void; modal: {ondismiss: () => void};
 };
 type CheckoutWindow = Window & {Razorpay?: new (options: RazorpayOptions) => {open(): void}};
@@ -63,7 +70,10 @@ function PickupGuest({branch}: {branch: string}) {
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [error, setError] = useState("");
   const [trackingError, setTrackingError] = useState("");
-  const [view, setView] = useState<GuestView>("menu");
+  const [requestedView, setView] = useState<PickupView>("menu");
+  const [paymentMethod, setPaymentMethod] = useState<PickupPaymentMethod>("upi");
+  const [checkoutTotal, setCheckoutTotal] = useState<number | null>(null);
+  const view = requestedView === "payment" && tracking?.paidAt ? "orders" : requestedView;
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -90,7 +100,7 @@ function PickupGuest({branch}: {branch: string}) {
   useEffect(() => {
     function syncView() {
       const requested = new URLSearchParams(window.location.search).get("view");
-      setView(!requested || requested === "service" ? "menu" : guestViewFromUrl(window.location.search));
+      setView(requested === "payment" ? "payment" : !requested || requested === "service" ? "menu" : guestViewFromUrl(window.location.search));
       setCategoryOpen(false);
       setShowCart(false);
       setDishId(null);
@@ -100,7 +110,7 @@ function PickupGuest({branch}: {branch: string}) {
     return () => window.removeEventListener("popstate", syncView);
   }, []);
 
-  function navigate(page: GuestView) {
+  function navigate(page: PickupView) {
     const target = page === "service" ? "menu" : page;
     setView(target);
     setCategoryOpen(false);
@@ -176,7 +186,6 @@ function PickupGuest({branch}: {branch: string}) {
     setBusy(true);
     setError("");
     save(next);
-    navigate("orders");
     try {
       const checkout = await pickupRequest<Checkout>(path + "/checkout", {
         method: "POST",
@@ -185,10 +194,12 @@ function PickupGuest({branch}: {branch: string}) {
       });
       if (checkout.paid) {
         setAwaitingConfirmation(true);
+        navigate("orders");
         lock.current = false;
         setBusy(false);
         return;
       }
+      setCheckoutTotal(checkout.amountPaise);
       await loadCheckout();
       const Razorpay = (window as CheckoutWindow).Razorpay;
       if (!Razorpay) throw new Error("Payment checkout is unavailable.");
@@ -196,9 +207,16 @@ function PickupGuest({branch}: {branch: string}) {
       new Razorpay({
         key: checkout.keyId, order_id: checkout.gatewayOrderId, amount: checkout.amountPaise,
         currency: "INR", name: menu.restaurantName,
+        theme: {color: validColor(branding.primaryColor, "#213D32")},
+        config: {display: {
+          blocks: {selected: {name: pickupPaymentNames[paymentMethod], instruments: [{method: paymentMethod}]}},
+          sequence: ["block.selected"],
+          preferences: {show_default_blocks: false},
+        }},
         handler: result => {
           paymentReturn.current = true;
           setAwaitingConfirmation(true);
+          navigate("orders");
           lock.current = false;
           setBusy(false);
           void pickupRequest<PickupOrder>(path + "/verify?paymentId=" + encodeURIComponent(result.razorpay_payment_id), {
@@ -216,6 +234,7 @@ function PickupGuest({branch}: {branch: string}) {
     } catch (e) {
       if (e instanceof PickupError && e.status === 409 && !session) {
         save(null);
+        setCheckoutTotal(null);
         navigate("menu");
       }
       setError(e instanceof Error ? e.message : "Unable to open checkout.");
@@ -230,6 +249,11 @@ function PickupGuest({branch}: {branch: string}) {
   const hasDishes = items.length > 0;
   const orderState = collected ? "Order collected" : allReady ? "Ready to collect" : ready ? "Some items are ready" : "Preparing your order";
   const PickupStateIcon = collected ? CheckCircle2 : ready ? BellRing : ChefHat;
+  const paymentItems = tracking ? tracking.items.map(item => ({
+    id: item.id, name: item.name, quantity: item.quantity, total: item.quantity * item.unitPricePaise,
+  })) : cartItems.map(item => ({
+    id: item.id, name: item.name, quantity: cart[item.id], total: cart[item.id] * Math.round(item.price * 100),
+  }));
   const menuProps = {
     branding, locationLabel: menu?.branchName, cart,
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
@@ -262,6 +286,14 @@ function PickupGuest({branch}: {branch: string}) {
         </>}
         {error && <p role="alert" className="mb-3 text-[var(--guest-danger)]">{error}</p>}
       </>}
+      {initialized && view === "payment" && <PickupPayment items={paymentItems}
+        total={tracking?.amountPaise ?? checkoutTotal ?? (count > 0 ? total : null)}
+        method={paymentMethod} onMethod={setPaymentMethod} busy={busy}
+        canPay={!!menu && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
+        error={error || menuError} onBack={() => {
+          navigate(session ? "orders" : "menu");
+          if (!session && count > 0) setShowCart(true);
+        }} onContinue={() => void pay()}/>}
       {initialized && view === "orders" && <section className="mx-auto max-w-xl">
         <h1 className="mb-5 text-3xl font-black">My orders</h1>
         {session ? <div className="overflow-hidden rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] shadow-sm">
@@ -289,11 +321,11 @@ function PickupGuest({branch}: {branch: string}) {
             <p className="mt-4 font-bold">Total {pickupMoney(tracking.amountPaise)}</p>
           </>}
           {!paid && !awaitingConfirmation && !menu && menuError && <p role="status" className="mt-3">{menuError}</p>}
-          {!paid && !awaitingConfirmation && <button type="button" className={primary + " mt-4"} disabled={busy || !menu} onClick={() => void pay()}>
+          {!paid && !awaitingConfirmation && <button type="button" className={primary + " mt-4"} disabled={busy || !menu} onClick={() => navigate("payment")}>
             {busy ? "Opening checkout…" : "Continue to payment"}
           </button>}
           {awaitingConfirmation && <p className="mt-3 text-sm">Keep this page open. Your pickup number appears after payment confirmation.</p>}
-          {collected && <button type="button" className={primary + " mt-4"} onClick={() => {save(null); setTracking(null); setCart({}); navigate("menu");}}>Start a new order</button>}
+          {collected && <button type="button" className={primary + " mt-4"} onClick={() => {save(null); setTracking(null); setCheckoutTotal(null); setCart({}); navigate("menu");}}>Start a new order</button>}
           {error && <p role="alert" className="mt-3 text-[var(--guest-danger)]">{error}</p>}
           </div>
         </div> : <div className="rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] p-8 text-center">
@@ -315,7 +347,7 @@ function PickupGuest({branch}: {branch: string}) {
     </div>
     {view === "menu" && menu && menu.categories.filter(category => category.items.length > 0).length > 4 && <GuestMenuCategories categories={menu.categories} items={items} activeCategory={activeCategory}
       open={categoryOpen} onOpen={() => setCategoryOpen(true)} onClose={() => setCategoryOpen(false)} onSelect={chooseCategory}/>}
-    {initialized && (menu || session) && <GuestBottomNav selfService active={view} onNavigate={navigate}/>}
+    {initialized && view !== "payment" && (menu || session) && <GuestBottomNav selfService active={view} onNavigate={navigate}/>}
     {browsing && !session && count > 0 && <div className="fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-40 px-3 pb-2">
       <button type="button" onClick={() => setShowCart(true)}
         className="mx-auto flex min-h-14 w-full max-w-lg items-center gap-3 rounded-xl bg-[var(--guest-accent)] px-4 py-3 text-left text-[var(--guest-accent-text)] shadow-lg">
@@ -355,8 +387,8 @@ function PickupGuest({branch}: {branch: string}) {
           </li>)}
         </ul>
         <div className="flex justify-between border-t border-[var(--guest-border)] pt-4 text-sm font-bold"><span>Item total</span><span>{pickupMoney(total)}</span></div>
-        <button type="button" onClick={() => void pay()} disabled={!count || busy || cartItems.some(item => item.available === false)}
-          className={primary + " mt-5 w-full"}><CreditCard aria-hidden size={17} className="mr-2 inline"/> Pay {pickupMoney(total)}</button>
+        <button type="button" onClick={() => {setError(""); navigate("payment");}} disabled={!count || busy || cartItems.some(item => item.available === false)}
+          className={primary + " mt-5 w-full"}><CreditCard aria-hidden size={17} className="mr-2 inline"/> Continue to payment · {pickupMoney(total)}</button>
       </section>
     </div>}
   </main>;
