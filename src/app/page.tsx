@@ -1,8 +1,10 @@
 import type {Metadata} from "next";
 import Link from "next/link";
 import {ArrowDown, ArrowRight, ChartNoAxesCombined, LayoutGrid, UsersRound, UtensilsCrossed} from "lucide-react";
-import {PublicShell} from "@/components/public-site";
+import {PublicCTA, PublicShell} from "@/components/public-site";
 import {PublicServiceDemo} from "@/components/public-service-demo";
+import {PublicQuestions, homepageQuestions} from "@/components/public-faq";
+import {PublicWorkflow} from "@/components/public-workflow";
 import "./marketing-home.css";
 
 export const metadata: Metadata = {
@@ -23,8 +25,8 @@ function OwnerPreview() {
   return (
     <section className="marketing-wrap home-owner" aria-labelledby="home-owner-title">
       <div className="home-owner-head">
-        <div><p className="marketing-label">Owner dashboard</p><h2 id="home-owner-title">See your whole restaurant.</h2></div>
-        <Link className="marketing-text-link" href="/features">Explore all features <ArrowRight size={17} aria-hidden="true" /></Link>
+        <div><p className="marketing-label">Owner dashboard</p><h2 id="home-owner-title">See what’s happening across your restaurant.</h2></div>
+        <Link className="marketing-text-link" href="/features">Explore features <ArrowRight size={17} aria-hidden="true" /></Link>
       </div>
       <div className="home-owner-board">
         <div className="home-owner-floor">
@@ -60,24 +62,40 @@ export default function HomePage() {
         <section className="marketing-wrap home-hero" aria-label="Restaurant management with Orvilo">
           <div className="home-hero-copy">
             <p className="marketing-label"><span aria-hidden="true" /> Restaurant management software</p>
-            <h1>Run your restaurant. <em>Scan to bill.</em></h1>
-            <p className="marketing-lede">One workspace for QR orders, kitchen tickets, and table billing.</p>
+            <h1>From table QR <em>to one bill.</em></h1>
+            <p className="marketing-lede">Guests order from their phones, the kitchen gets each ticket, and staff settle one bill for the whole table visit.</p>
             <div className="marketing-actions">
-              <Link href="/join" className="marketing-button">Get early access <ArrowRight size={17} aria-hidden="true" /></Link>
-              <Link href="#restaurant-demo" className="marketing-button marketing-button-outline">See the demo <ArrowDown size={16} aria-hidden="true" /></Link>
+              <Link href="/join" className="marketing-button">Request early access <ArrowRight size={17} aria-hidden="true" /></Link>
+              <Link href="#restaurant-demo" className="marketing-button marketing-button-outline">See how it works <ArrowDown size={16} aria-hidden="true" /></Link>
             </div>
+            <p className="home-apply-note">Free to apply. Invitations are sent as space opens up.</p>
           </div>
           <div id="restaurant-demo" className="home-demo-anchor">
             <PublicServiceDemo />
           </div>
         </section>
-        <div className="home-owner-section"><OwnerPreview /></div>
-        <section className="marketing-wrap marketing-cta-wrap">
-          <div className="marketing-cta">
-            <h2>Bring Orvilo to your restaurant.</h2>
-            <Link href="/join" className="marketing-button marketing-button-warm">Get early access <ArrowRight size={17} aria-hidden="true" /></Link>
+        <section className="marketing-section home-workflow" aria-labelledby="home-workflow-title">
+          <div className="marketing-wrap">
+            <div className="marketing-section-heading">
+              <h2 id="home-workflow-title">Follow one table visit.</h2>
+            </div>
+            <PublicWorkflow />
           </div>
         </section>
+        <div className="home-owner-section"><OwnerPreview /></div>
+        <section className="marketing-wrap marketing-section home-next">
+          <div className="home-pricing">
+            <h2>Find your plan.</h2>
+            <p>See current subscription prices and choose a preferred plan when you apply.</p>
+            <Link href="/pricing" className="marketing-text-link">View pricing <ArrowRight size={17} aria-hidden="true" /></Link>
+          </div>
+          <div>
+            <h2>Common questions</h2>
+            <PublicQuestions questions={homepageQuestions} />
+            <Link href="/faq" className="marketing-text-link">Read all FAQs <ArrowRight size={17} aria-hidden="true" /></Link>
+          </div>
+        </section>
+        <PublicCTA />
       </main>
     </PublicShell>
   );

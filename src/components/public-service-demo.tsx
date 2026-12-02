@@ -16,6 +16,7 @@ function DemoScreen({step}: {step: number}) {
       <div className="service-demo-screen-head"><QrCode size={18} aria-hidden="true" /><strong>Table 04 · Menu</strong></div>
       <Image src="/marketing/paneer-tikka.webp" alt="" width={720} height={480} sizes="235px" priority />
       <div className="service-demo-item"><strong>Paneer tikka</strong><b>₹260</b></div>
+      <div className="service-demo-item"><span>Masala iced tea</span><b>₹120</b></div>
       <div className="service-demo-result">Send order <ArrowRight size={15} aria-hidden="true" /></div>
     </div>
   );
@@ -23,16 +24,16 @@ function DemoScreen({step}: {step: number}) {
     <div className="service-demo-screen service-demo-kitchen">
       <div className="service-demo-screen-head"><ChefHat size={18} aria-hidden="true" /><strong>Kitchen display</strong></div>
       <div className="service-demo-item"><span>Table 04</span><small>Order #024</small></div>
-      <div className="service-demo-dish"><strong>1 × Paneer tikka</strong><span>Preparing</span></div>
+      <div className="service-demo-dish"><strong>1 × Paneer tikka</strong><strong>1 × Masala iced tea</strong><span>Preparing</span></div>
       <div className="service-demo-result">Mark ready <CircleCheck size={16} aria-hidden="true" /></div>
     </div>
   );
   return (
     <div className="service-demo-screen service-demo-receipt">
       <div className="service-demo-screen-head"><ReceiptText size={18} aria-hidden="true" /><strong>Table 04 · Bill</strong></div>
-      <div className="service-demo-item"><span>Order #024</span><b>₹260</b></div>
+      <div className="service-demo-item"><span>Order #024</span><b>₹380</b></div>
       <div className="service-demo-item"><span>Order #031</span><b>₹180</b></div>
-      <div className="service-demo-result">Total due <strong>₹440</strong></div>
+      <div className="service-demo-result">Total due <strong>₹560</strong></div>
     </div>
   );
 }
@@ -71,7 +72,7 @@ export function PublicServiceDemo() {
 
   return (
     <figure className="service-demo" aria-labelledby="service-demo-caption">
-      <figcaption id="service-demo-caption">Orvilo in action</figcaption>
+      <figcaption id="service-demo-caption">Example table visit</figcaption>
       <div className="service-demo-stage">
         <Image className="service-demo-photo" src="/marketing/restaurant-service.webp" alt="" fill priority sizes="(max-width: 770px) 94vw, 57vw" />
         <div className="service-demo-display" aria-live={playing ? "off" : "polite"}>

@@ -29,7 +29,7 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
           </nav>
           <div className="marketing-header-actions">
             <Link href="/login">Sign in</Link>
-            <Link href="/join" className="marketing-button marketing-button-small">Get early access</Link>
+            <Link href="/join" className="marketing-button marketing-button-small">Request early access</Link>
           </div>
         </div>
       </header>
@@ -40,7 +40,7 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
             <div><PublicBrand /><p>Restaurant management software for dine-in teams.</p></div>
             <nav aria-label="Footer navigation">
               {links.map(([href, label]) => <Link href={href} key={href}>{label}</Link>)}
-              <Link href="/join">Early access</Link><Link href="/login">Sign in</Link>
+              <Link href="/join">Request early access</Link><Link href="/login">Sign in</Link>
             </nav>
           </div>
           <p className="marketing-copyright">© {new Date().getFullYear()} Orvilo</p>
@@ -58,7 +58,7 @@ export function PublicCTA() {
           <h2>Bring Orvilo to your restaurant.</h2>
           <p>Tell us about your restaurant to apply for early access. Applying is free.</p>
         </div>
-        <Link href="/join" className="marketing-button marketing-button-warm">Get early access <ArrowRight size={17} aria-hidden="true" /></Link>
+        <Link href="/join" className="marketing-button marketing-button-warm">Request early access <ArrowRight size={17} aria-hidden="true" /></Link>
       </div>
     </section>
   );
