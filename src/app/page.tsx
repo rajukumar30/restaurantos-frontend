@@ -7,8 +7,8 @@ import "./marketing-home.css";
 export default function HomePage(){
  return <PublicShell path="/"><main className="orv-home">
   <section className="marketing-wrap home-hero">
-   <div className="home-hero-copy"><p className="marketing-label"><span/>Restaurant management, connected</p><h1>Make every service <em>flow.</em></h1><p className="marketing-lede">From the first QR scan to the last bill, give your guests, kitchen and floor team one connected restaurant workspace.</p>
-    <div className="marketing-actions"><Link className="marketing-button" href="/join">Request early access <ArrowRight size={18}/></Link><Link className="marketing-text-link" href="/explore">Explore the product <ArrowRight size={17}/></Link></div><p className="home-note"><Check size={15}/> Free to apply. No payment at registration.</p>
+   <div className="home-hero-copy"><p className="marketing-label"><span/>Restaurant management software</p><h1>Every table.<br/>One connected <em>service.</em></h1><p className="marketing-lede">QR ordering, kitchen tickets and table billing in one restaurant platform.</p>
+    <div className="marketing-actions"><Link className="marketing-button" href="/join">Request early access <ArrowRight size={18}/></Link><Link className="marketing-text-link" href="/explore">Explore the product <ArrowRight size={17}/></Link></div><p className="home-note"><Check size={15}/> Free to apply. No payment required.</p>
    </div>
    <div className="restaurant-scene"><Image className="scene-photo" src="/marketing/restaurant-service.webp" fill priority sizes="(max-width: 800px) 100vw, 55vw" alt="Dinner service in a restaurant"/>
     <div className="scene-caption"><span>01 / FRONT OF HOUSE</span><strong>Good food.<br/>Better flow.</strong></div>
