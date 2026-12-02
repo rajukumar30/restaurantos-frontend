@@ -1,5 +1,29 @@
 import type {Metadata} from "next";
-import {PublicShell,PublicIntro,PublicCTA} from "@/components/public-site";
-export const metadata:Metadata={title:"FAQ | Orvilo"};
-const questions=[["Can any restaurant join immediately?","Anyone can submit an application while early access is open. Invitations are approved in batches based on available capacity."],["Do I pay when applying?","No. Your selected plan is a preference; the waitlist does not create a paid subscription or collect money."],["Which plans are available?","The pricing and waitlist pages show the currently active subscription plans and their configured prices."],["Can guests order without an app?","Yes, supported QR ordering opens the restaurant menu in the guest’s browser. Ordering rules depend on the restaurant’s configuration."],["Can I use different roles for my staff?","The owner workspace supports role-based access for team members, subject to the assigned plan and branch permissions."],["Does Orvilo automatically collect online payments?","The current guest billing workflow supports staff-confirmed payments. Automated online payment confirmation is not generally available."],["What happens when an invitation expires?","Contact the Orvilo team through the channel used for your invitation to request a replacement."],["Can I register multiple branches?","You can indicate how many branches you operate in the application. Initial onboarding creates one branch; additional access depends on the approved arrangement."]];
-export default function FAQ(){return <PublicShell><main><PublicIntro eyebrow="Questions" title="Everything you need to know." description="Answers about early access, subscription selection and restaurant operations."/><div className="mx-auto max-w-3xl space-y-3 px-5 sm:px-8">{questions.map(([q,a])=><details key={q} className="rounded-xl border border-[#dfe5dc] bg-white p-5"><summary className="cursor-pointer font-bold">{q}</summary><p className="mt-3 text-sm leading-6 text-[#657168]">{a}</p></details>)}</div><PublicCTA/></main></PublicShell>}
+import {Plus} from "lucide-react";
+import {PublicCTA, PublicIntro, PublicShell} from "@/components/public-site";
+
+export const metadata: Metadata = {title: "Restaurant Management FAQ | Orvilo", description: "Answers about guest ordering, staff roles, guest payments, and early access."};
+const groups = [
+  {title: "Using Orvilo", questions: [
+    ["Do guests need to install an app?", "Guests open the menu in their phone’s browser by scanning their table’s QR code. Ordering follows the rules you set for your restaurant."],
+    ["How does the kitchen receive orders?", "New orders appear as tickets on the kitchen display. Staff can update the order status as it moves through preparation and service."],
+    ["Can a table place a second order on the same bill?", "Yes. Orders from the same dining visit can be combined into a single table bill."],
+    ["How are guest payments recorded?", "Staff record payments after confirming they’ve received them. Automatic online payment confirmation is currently unavailable."],
+    ["Can staff have different permissions?", "Yes. Staff access can be restricted by role, branch, and the approved plan."],
+  ]},
+  {title: "Early access and plans", questions: [
+    ["Can my restaurant start immediately?", "Applications are reviewed in batches based on available capacity. Selected restaurants receive an invitation to register."],
+    ["Do I have to pay to apply?", "Applying is free. Your chosen plan is a preference for the application."],
+    ["Can I use Orvilo at multiple branches?", "Tell us how many branches you operate when you apply. Onboarding starts with one branch. Additional access depends on your approved arrangement."],
+    ["What should I do if my invitation expires?", "Request a replacement through the same channel where you received the invitation."],
+  ]},
+];
+export default function FAQ() {
+  return <PublicShell path="/faq"><main>
+    <PublicIntro eyebrow="FAQ" title="Questions from restaurant teams." description="Find out how guests order, how staff track service, and what happens after you apply." />
+    <section className="marketing-wrap marketing-faq">
+      {groups.map(({title,questions}) => <div key={title}><h2>{title}</h2><div className="marketing-questions">{questions.map(([question,answer]) => <details key={question}><summary>{question}<Plus size={18} aria-hidden="true" /></summary><p>{answer}</p></details>)}</div></div>)}
+    </section>
+    <PublicCTA />
+  </main></PublicShell>;
+}

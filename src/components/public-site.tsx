@@ -1,16 +1,77 @@
 import Link from "next/link";
-import {ArrowRight} from "lucide-react";
-const nav=[["/features","Features"],["/pricing","Pricing"],["/how-it-works","How it works"],["/faq","FAQ"]] as const;
-export function PublicShell({children}:{children:React.ReactNode}){
- return <div className="min-h-screen bg-[#f8f8f3] text-[#1b2e25]">
-  <header className="border-b border-[#dfe5dc] bg-[#fffefa]"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-5 gap-y-3 px-5 py-4 sm:px-8">
-   <Link href="/" className="text-3xl font-black tracking-[-.06em]">Orvilo<span className="text-[#e7764c]">.</span></Link>
-   <nav aria-label="Public navigation" className="order-3 flex w-full items-center gap-5 overflow-x-auto whitespace-nowrap text-sm font-semibold sm:order-none sm:w-auto">{nav.map(([href,label])=><Link key={href} href={href} className="py-2 hover:text-[#ae4f30]">{label}</Link>)}</nav>
-   <div className="flex items-center gap-3 text-xs font-bold sm:text-sm"><Link href="/login" className="hover:underline">Sign in</Link><Link href="/join" className="rounded-xl bg-[#213d32] px-4 py-2.5 text-white">Join waitlist</Link></div>
-  </div></header>
-  {children}
-  <footer className="border-t border-[#dfe5dc] bg-[#fffefa]"><div className="mx-auto grid max-w-6xl gap-6 px-5 py-10 sm:grid-cols-3 sm:px-8"><div><Link href="/" className="text-2xl font-black tracking-tight">Orvilo<span className="text-[#e7764c]">.</span></Link><p className="mt-2 max-w-xs text-sm leading-6 text-[#657168]">Restaurant operations, beautifully simple.</p></div><nav aria-label="Explore Orvilo" className="grid grid-cols-2 gap-3 text-sm">{nav.map(([href,label])=><Link key={href} href={href} className="hover:underline">{label}</Link>)}</nav><div className="space-y-3 text-sm"><p className="font-bold">Early access</p><Link href="/join" className="block hover:underline">Request an invitation</Link><Link href="/login" className="block hover:underline">Restaurant workspace</Link></div></div><div className="mx-auto max-w-6xl border-t border-[#dfe5dc] px-5 py-4 text-xs text-[#657168] sm:px-8">© {new Date().getFullYear()} Orvilo. All rights reserved.</div></footer>
- </div>;
+import {ArrowRight, UtensilsCrossed} from "lucide-react";
+import type {ReactNode} from "react";
+
+const links = [
+  ["/features", "Features"],
+  ["/how-it-works", "How it works"],
+  ["/pricing", "Pricing"],
+  ["/faq", "FAQ"],
+] as const;
+
+export function PublicBrand() {
+  return (
+    <Link href="/" className="marketing-brand" aria-label="Orvilo home">
+      <span><UtensilsCrossed size={17} aria-hidden="true" /></span>Orvilo
+    </Link>
+  );
 }
-export function PublicCTA(){return <section className="mx-auto max-w-6xl px-5 py-12 sm:px-8"><div className="rounded-3xl bg-[#213d32] px-6 py-9 text-white sm:px-10"><p className="text-xs font-bold uppercase tracking-widest text-[#b5dbc0]">Early access</p><h2 className="mt-3 text-3xl font-black tracking-tight">Ready to connect your restaurant?</h2><p className="mt-3 max-w-xl text-sm leading-6 text-[#d6e2d9]">Apply to join our pilot. No payment is required to submit your application.</p><Link href="/join" className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#e7764c] px-5 py-3 font-bold text-[#192d26]">Join the waitlist <ArrowRight size={17}/></Link></div></section>}
-export function PublicIntro({eyebrow,title,description}:{eyebrow:string;title:string;description:string}){return <section className="mx-auto max-w-6xl px-5 pb-9 pt-14 sm:px-8 sm:pt-20"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#527a5b]">{eyebrow}</p><h1 className="mt-4 max-w-4xl text-4xl font-black tracking-[-.045em] sm:text-6xl">{title}</h1><p className="mt-5 max-w-2xl text-base leading-7 text-[#657168] sm:text-lg">{description}</p></section>}
+
+export function PublicShell({children, path}: {children: ReactNode; path?: string}) {
+  return (
+    <div className="marketing">
+      <a className="marketing-skip" href="#public-content">Skip to content</a>
+      <header className="marketing-header">
+        <div className="marketing-wrap marketing-header-inner">
+          <PublicBrand />
+          <nav aria-label="Public navigation">
+            {links.map(([href, label]) => <Link href={href} key={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
+          </nav>
+          <div className="marketing-header-actions">
+            <Link href="/login">Sign in</Link>
+            <Link href="/join" className="marketing-button marketing-button-small">Get early access</Link>
+          </div>
+        </div>
+      </header>
+      <div id="public-content" tabIndex={-1}>{children}</div>
+      <footer className="marketing-footer">
+        <div className="marketing-wrap">
+          <div className="marketing-footer-row">
+            <div><PublicBrand /><p>Restaurant management software for dine-in teams.</p></div>
+            <nav aria-label="Footer navigation">
+              {links.map(([href, label]) => <Link href={href} key={href}>{label}</Link>)}
+              <Link href="/join">Early access</Link><Link href="/login">Sign in</Link>
+            </nav>
+          </div>
+          <p className="marketing-copyright">© {new Date().getFullYear()} Orvilo</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export function PublicCTA() {
+  return (
+    <section className="marketing-wrap marketing-cta-wrap">
+      <div className="marketing-cta">
+        <div>
+          <h2>Bring Orvilo to your restaurant.</h2>
+          <p>Tell us about your restaurant to apply for early access. Applying is free.</p>
+        </div>
+        <Link href="/join" className="marketing-button marketing-button-warm">Get early access <ArrowRight size={17} aria-hidden="true" /></Link>
+      </div>
+    </section>
+  );
+}
+
+export function PublicIntro({eyebrow, title, description}: {eyebrow: string; title: string; description: string}) {
+  return (
+    <section className="marketing-intro">
+      <div className="marketing-wrap">
+        <p className="marketing-label">{eyebrow}</p>
+        <h1>{title}</h1>
+        <p className="marketing-lede">{description}</p>
+      </div>
+    </section>
+  );
+}

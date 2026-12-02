@@ -1,5 +1,22 @@
 import type {Metadata} from "next";
-import {PublicShell,PublicIntro,PublicCTA} from "@/components/public-site";
-export const metadata:Metadata={title:"How it works | Orvilo"};
-const steps=[["Apply for early access","Tell us about your restaurant and select a preferred plan. Applications are reviewed according to available capacity."],["Receive your invitation","Selected restaurant owners receive a private, time-limited registration link and review the approved plan."],["Set up your workspace","Create your account, then configure your menu, tables, ordering preferences and staff using the owner portal."],["Start serving guests","Share table QR codes, manage kitchen tickets and record guest payments using the available features."]];
-export default function HowItWorks(){return <PublicShell><main><PublicIntro eyebrow="Getting started" title="From application to your first guest order." description="We are onboarding selected restaurants in phases, so we can support reliable operations as Orvilo grows."/><div className="mx-auto grid max-w-6xl gap-4 px-5 sm:grid-cols-2 sm:px-8">{steps.map(([title,desc],i)=><article key={title} className="rounded-2xl border border-[#dfe5dc] bg-white p-6"><p className="text-3xl font-black text-[#527a5b]">{String(i+1).padStart(2,"0")}</p><h2 className="mt-4 text-xl font-bold">{title}</h2><p className="mt-3 text-sm leading-6 text-[#657168]">{desc}</p></article>)}</div><PublicCTA/></main></PublicShell>}
+import {PublicCTA, PublicIntro, PublicShell} from "@/components/public-site";
+import {PublicWorkflow} from "@/components/public-workflow";
+
+export const metadata: Metadata = {title: "How Orvilo Works", description: "Follow a table’s order from QR scan through the kitchen and checkout. Learn how to set up your restaurant."};
+const setup = [
+  ["Apply for early access", "Tell us about your restaurant and select a preferred plan. Invitations are sent as space opens up."],
+  ["Accept your invitation", "Open your private invitation link to review the approved plan and create your account."],
+  ["Set up your restaurant", "Add your menu and staff, choose your ordering settings, and generate QR codes for your tables."],
+  ["Open for service", "Place the codes on your tables. Your staff can follow orders through preparing, serving, and settling the bill."],
+];
+export default function HowItWorks() {
+  return <PublicShell path="/how-it-works"><main>
+    <PublicIntro eyebrow="How it works" title="Follow a table through an entire service." description="See what each person does, from the guest placing an order to the cashier closing the visit." />
+    <section className="marketing-wrap marketing-content-block"><h2>A typical dining visit</h2><PublicWorkflow /></section>
+    <section className="marketing-section marketing-workflow"><div className="marketing-wrap marketing-setup">
+      <div><p className="marketing-label">Getting started</p><h2>Set up Orvilo at your restaurant.</h2></div>
+      <ol>{setup.map(([title, description], index) => <li key={title}><span aria-hidden="true">{index + 1}</span><div><h3>{title}</h3><p>{description}</p></div></li>)}</ol>
+    </div></section>
+    <PublicCTA />
+  </main></PublicShell>;
+}
