@@ -165,3 +165,19 @@
   .marketing-auth { grid-template-columns: minmax(0, 1fr); }
   .marketing-auth-aside { display: none; }
 }
+
+.marketing-header {position:sticky;top:8px;z-index:20;width:min(calc(100% - 24px),1200px);margin:10px auto;border:1px solid #c4d2c9;border-radius:32px;background:rgb(255 254 249 / 94%);backdrop-filter:blur(16px);box-shadow:0 6px 24px #17393015}
+.marketing-header .marketing-header-inner {width:auto;min-height:58px;margin:0;padding:5px 12px 5px 18px}
+.marketing-header-actions .marketing-button {border-radius:30px}
+.mobile-menu-trigger {display:none}
+#public-menu {position:fixed;inset:74px 12px auto auto;margin:0;padding:8px;width:200px;background:#fffefa;color:#173a32;border:1px solid #c8d7cf;border-radius:18px;box-shadow:0 16px 44px #15363030}
+#public-menu nav {display:grid;margin:0;border:0;gap:0}
+#public-menu a {padding:8px 14px;min-height:42px}
+@media(max-width:770px){
+.marketing-header .marketing-header-inner {flex-wrap:nowrap;gap:4px;padding:4px 6px 4px 12px;min-height:50px}
+.marketing-header-inner>nav,.marketing-header-actions>a:first-child {display:none}
+.marketing-header-actions {margin-left:auto;gap:4px}
+.mobile-menu-trigger {display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#eaf0e9}
+.marketing-header-actions .marketing-button {font-size:12px;padding:8px 10px}
+}
+@media(min-width:771px){#public-menu:popover-open{display:none}}

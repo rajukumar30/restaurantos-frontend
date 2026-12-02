@@ -28,3 +28,13 @@
 .close-band{background:#073d3e;color:white;padding-inline:16px}.close-band .marketing-button{background:#ffd16b;color:#19332f;margin-top:22px}
 .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin:30px 0}.gallery section{padding:24px;background:#e4f4ed;border-radius:20px}.gallery section:nth-child(3n+1){background:#fff1d3}.gallery section:nth-child(3n){background:#e9e7f7}.gallery p{margin:8px 0 20px}
 @media(max-width:720px){.tour,.team-feature,.gallery{grid-template-columns:minmax(0,1fr)}.restaurant-scene{min-height:225px}.role-picker{gap:4px}.role-picker button{padding:9px 12px}.sample-stage,.team-screen{min-height:220px;padding:12px}.team-feature{gap:15px}.opening{padding-inline:0}.opening>p{padding-inline:16px}}
+
+.restaurant-scene {width:min(1200px,calc(100% - 32px));margin-inline:auto;border-radius:clamp(18px,3vw,36px);overflow:hidden;gap:0;padding-block:clamp(24px,4vw,60px);box-shadow:0 12px 32px #12392d18}
+.restaurant-scene::before {content:"";position:absolute;inset:0;background:linear-gradient(115deg,#0c292d9c,transparent 52%,#152e2699);z-index:-1}
+.scene-photo {z-index:-2;object-position:50% 53%}
+.scene-menu {position:relative;width:clamp(115px,28vw,220px);border:5px solid #1d2926;border-radius:20px;transform:rotate(-4deg);box-shadow:0 16px 35px #0006}
+.hero-ticket {position:relative;align-self:flex-end;width:clamp(128px,30vw,240px);margin:0 0 3% -5px;padding:clamp(12px,2vw,24px);text-align:left;background:#fffdf6;color:#16372f;border-radius:14px;box-shadow:0 14px 32px #0005;transform:rotate(2deg)}
+.ticket-top,.ticket-status {display:flex;align-items:center;gap:5px;font-size:clamp(11px,1.2vw,15px);font-weight:700}
+.hero-ticket>strong {display:block;font-size:clamp(20px,3vw,36px);letter-spacing:-.05em;margin:6px 0}
+.ticket-dish {border-top:1px dashed #a4b4a7;padding-top:7px;font-size:clamp(12px,1.45vw,18px)}
+.ticket-status {width:fit-content;margin-top:9px;background:#e3efe5;border-radius:20px;padding:3px 7px}
