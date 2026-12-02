@@ -9,8 +9,19 @@ test("all application single-select controls use the shared Orvilo component",()
 });
 test("public website provides real dedicated pages and plan handoff",()=>{
  for(const route of ["features","pricing","how-it-works","faq","join","register","login","explore","solutions","security","about"])assert.ok(fs.existsSync("src/app/"+route+"/page.tsx"));
- const shell=fs.readFileSync("src/components/public-site.tsx","utf8");
+ const shell=fs.readFileSync("src/components/public-site.tsx","utf8")+fs.readFileSync("src/components/public-navigation.tsx","utf8");
  for(const route of ["features","pricing","how-it-works","faq","solutions","security","about","explore"])assert.ok(shell.includes('"/'+route+'"'));
  assert.ok(fs.readFileSync("src/app/pricing/pricing-catalogue.tsx","utf8").includes("/join?plan="));
  assert.ok(fs.readFileSync("src/app/join/page.tsx","utf8").includes('params.get("plan")'));
+});
+
+test("public navigation derives active location from URL and has a dismissible mobile menu",()=>{
+ const nav=fs.readFileSync("src/components/public-navigation.tsx","utf8");
+ assert.ok(nav.includes("usePathname()"));
+ assert.ok(nav.includes('aria-current={active?"page":undefined}'));
+ assert.ok(nav.includes("currentLabel"));
+ assert.ok(nav.includes("showModal()"));
+ assert.ok(nav.includes("onClose="));
+ assert.ok(nav.includes('["/","Home"]'));
+ assert.ok(nav.includes('aria-label="Close navigation"'));
 });

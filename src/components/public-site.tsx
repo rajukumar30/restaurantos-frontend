@@ -1,5 +1,6 @@
 import Link from "next/link";
-import {ArrowRight, Menu, UtensilsCrossed} from "lucide-react";
+import {ArrowRight, UtensilsCrossed} from "lucide-react";
+import {PublicNavigation} from "./public-navigation";
 import type {ReactNode} from "react";
 
 const links = [
@@ -24,25 +25,7 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
   return (
     <div className="marketing">
       <a className="marketing-skip" href="#public-content">Skip to content</a>
-      <header className="marketing-header">
-        <div className="marketing-wrap marketing-header-inner">
-          <PublicBrand />
-          <nav aria-label="Public navigation">
-            {links.map(([href, label]) => <Link href={href} key={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
-          </nav>
-          <div className="marketing-header-actions">
-            <Link href="/login">Sign in</Link>
-            <Link href="/join" className="marketing-button marketing-button-small">Get started <ArrowRight size={14} aria-hidden="true"/></Link>
-            <button type="button" className="mobile-menu-trigger" popoverTarget="public-menu" aria-label="Open navigation"><Menu size={20}/></button>
-            <div id="public-menu" popover="auto">
-              <nav aria-label="Mobile navigation">
-                {links.map(([href,label]) => <Link key={href} href={href} aria-current={path===href?"page":undefined}>{label}</Link>)}
-                <Link href="/explore">Product tour</Link><Link href="/login">Sign in</Link>
-              </nav>
-            </div>
-          </div>
-        </div>
-      </header>
+      <PublicNavigation brand={<PublicBrand/>} path={path??"/"} links={links}/>
       <div id="public-content" tabIndex={-1}>{children}</div>
       <footer className="marketing-footer">
         <div className="marketing-wrap">
