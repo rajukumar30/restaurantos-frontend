@@ -2,9 +2,10 @@
 
 import {useParams} from "next/navigation";
 import {useEffect, useRef, useState} from "react";
-import {Minus, Plus, ShoppingBag, X} from "lucide-react";
+import {ArrowRight, BellRing, CheckCircle2, ChefHat, CreditCard, Minus, Plus, ReceiptText, ShoppingBag, Utensils, X} from "lucide-react";
 import {GuestPageHeader} from "@/components/guest-branding";
 import GuestBottomNav from "@/components/guest-bottom-nav";
+import PickupGuestGuide from "@/components/pickup-guest-guide";
 import type {GuestDish} from "@/components/guest-dish-card";
 import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, type GuestMenuCategory} from "@/components/guest-menu-views";
 import {guestViewFromUrl, type GuestView} from "@/lib/guest-routes";
@@ -62,7 +63,7 @@ function PickupGuest({branch}: {branch: string}) {
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [error, setError] = useState("");
   const [trackingError, setTrackingError] = useState("");
-  const [view, setView] = useState<GuestView>("home");
+  const [view, setView] = useState<GuestView>("menu");
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -88,8 +89,8 @@ function PickupGuest({branch}: {branch: string}) {
 
   useEffect(() => {
     function syncView() {
-      const requested = guestViewFromUrl(window.location.search, window.location.hash);
-      setView(requested === "service" ? "home" : requested);
+      const requested = new URLSearchParams(window.location.search).get("view");
+      setView(!requested || requested === "service" ? "menu" : guestViewFromUrl(window.location.search));
       setCategoryOpen(false);
       setShowCart(false);
       setDishId(null);
@@ -100,13 +101,13 @@ function PickupGuest({branch}: {branch: string}) {
   }, []);
 
   function navigate(page: GuestView) {
-    const target = page === "service" ? "home" : page;
+    const target = page === "service" ? "menu" : page;
     setView(target);
     setCategoryOpen(false);
     setShowCart(false);
     setDishId(null);
     if (target === "menu") setActiveCategory("all");
-    const url = window.location.pathname + (target === "home" ? "" : "?view=" + target);
+    const url = window.location.pathname + (target === "menu" ? "" : "?view=" + target);
     window.history.replaceState(window.history.state, "", url);
     window.scrollTo({top: 0, behavior: "instant"});
   }
@@ -226,12 +227,15 @@ function PickupGuest({branch}: {branch: string}) {
   const paid = !!tracking?.paidAt;
   const ready = tracking?.items.some(item => item.status === "READY");
   const allReady = tracking?.items.every(item => item.status === "READY");
+  const hasDishes = items.length > 0;
+  const orderState = collected ? "Order collected" : allReady ? "Ready to collect" : ready ? "Some items are ready" : "Preparing your order";
+  const PickupStateIcon = collected ? CheckCircle2 : ready ? BellRing : ChefHat;
   const menuProps = {
     branding, locationLabel: menu?.branchName, cart,
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
     selfService: true, readOnly: !!session,
   };
-  return <main className="guest-theme min-h-screen pb-36" style={brandStyle(branding)}>
+  return <main className="guest-theme min-h-screen pb-[calc(11rem+env(safe-area-inset-bottom))]" style={brandStyle(branding)}>
     <GuestPageHeader branding={branding} tableName={menu?.branchName}/>
     <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-8">
       {!initialized && <p role="status">Loading restaurant…</p>}
@@ -239,32 +243,47 @@ function PickupGuest({branch}: {branch: string}) {
         <p role={menuError ? "alert" : "status"}>{menuError || "Loading restaurant menu…"}</p>
       </div>}
       {initialized && menu && browsing && <>
-        {session && <p className="mb-4 rounded-xl border bg-[var(--guest-surface)] px-4 py-3 text-sm">
-          <button type="button" onClick={() => navigate("orders")} className="font-bold text-[var(--guest-link)] underline">View your current order</button>
-          {" "}before starting a new one.
-        </p>}
-        {view === "home" ? <GuestMenuHome {...menuProps} items={items} onExplore={() => navigate("menu")}/> :
-          <GuestMenuBrowse {...menuProps} categories={menu.categories} search={search} onSearch={setSearch}
-            activeCategory={activeCategory} onCategory={setActiveCategory}/>}
+        {view === "menu" && !session && <PickupGuestGuide branding={branding} onTrack={() => navigate("orders")}/>}
+        {session && <button type="button" onClick={() => navigate("orders")}
+          className="mb-5 flex min-h-14 w-full items-center gap-3 rounded-[var(--guest-radius)] border bg-[var(--guest-tint)] px-4 py-3 text-left font-bold text-[var(--guest-link)]">
+          <ReceiptText size={20} aria-hidden/>
+          <span className="flex-1">{!paid ? "Finish paying for your order" : "Track order #" + tracking?.pickupNumber}</span>
+          <ArrowRight size={17} aria-hidden/>
+        </button>}
+        {view === "home" ? <GuestMenuHome {...menuProps} items={items} onExplore={() => navigate("menu")}/> : <>
+          <h2 className="mb-3 text-xl font-extrabold">Menu</h2>
+          {hasDishes ? <GuestMenuBrowse {...menuProps} categories={menu.categories} search={search} onSearch={setSearch}
+            activeCategory={activeCategory} onCategory={setActiveCategory} showHero={false}/> :
+            <div className="rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] px-5 py-9 text-center">
+              <div className="mx-auto mb-3 grid size-11 place-items-center rounded-xl bg-[var(--guest-tint)] text-[var(--guest-link)]"><Utensils size={20} aria-hidden/></div>
+              <h3 className="font-bold">No dishes are listed right now</h3>
+              <p className="mx-auto mt-1 max-w-xs text-sm text-[var(--guest-muted)]">Ask the restaurant team what’s available.</p>
+            </div>}
+        </>}
         {error && <p role="alert" className="mb-3 text-[var(--guest-danger)]">{error}</p>}
       </>}
       {initialized && view === "orders" && <section className="mx-auto max-w-xl">
-        <div className="mb-6">
-          <p className="text-xs font-bold uppercase tracking-widest text-[var(--guest-link)]">{branding.displayName}</p>
-          <h1 className="mt-2 text-3xl font-black">My orders</h1>
-          <p className="mt-2 text-sm text-[var(--guest-muted)]">Track your order and see when it’s ready to collect.</p>
-        </div>
-        {session ? <div className="rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] p-5">
-          <p className="text-sm font-semibold text-[var(--guest-muted)]">{paid ? "Pickup number" : "Online payment"}</p>
-          <h2 className="mt-1 text-3xl font-extrabold" aria-live="polite">{paid ? "#" + tracking?.pickupNumber : busy ? "Opening checkout…" : awaitingConfirmation ? "Checking payment" : "Complete your payment"}</h2>
-          {paid && <p className="mt-2" role="status">{collected ? "Order collected" : allReady ? "Ready to collect at the counter" : ready ? "Some items are ready to collect" : "Your order is being prepared"}</p>}
-          {paid && !collected && <p className="mt-2 text-sm">Show this screen at the pickup counter.</p>}
+        <h1 className="mb-5 text-3xl font-black">My orders</h1>
+        {session ? <div className="overflow-hidden rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] shadow-sm">
+          {paid ? <div className="bg-[var(--guest-primary)] px-5 py-6 text-center text-[var(--guest-primary-text)]" aria-live="polite">
+            <p className="text-sm font-semibold">Pickup number</p>
+            <h2 className="mt-1 text-5xl font-black tabular-nums tracking-tight sm:text-6xl">#{tracking?.pickupNumber}</h2>
+            <p className="mx-auto mt-4 inline-flex min-h-9 items-center gap-2 rounded-full bg-[var(--guest-surface)] px-4 py-1.5 text-sm font-bold text-[var(--guest-link)]">
+              <PickupStateIcon size={16} aria-hidden/> {orderState}
+            </p>
+            {!collected && <p className="mt-3 text-sm opacity-90">{ready ? "Show this number at the pickup counter." : "Take a seat and check back here for updates."}</p>}
+          </div> : <header className="flex items-center gap-3 border-b border-[var(--guest-border)] bg-[var(--guest-tint)] p-5">
+            <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--guest-surface)] text-[var(--guest-link)]"><CreditCard size={19} aria-hidden/></div>
+            <h2 className="text-xl font-extrabold" aria-live="polite">{busy ? "Opening checkout…" : awaitingConfirmation ? "Confirming payment" : "Complete your payment"}</h2>
+          </header>}
+          <div className="p-5">
           {trackingError && <p className="mt-2 text-sm" role="status">{trackingError}</p>}
           {tracking && <>
-            <ul className="mt-4 divide-y divide-[var(--guest-border)]">
+            <h3 className="text-sm font-bold">Order items</h3>
+            <ul className="mt-2 divide-y divide-[var(--guest-border)]">
               {tracking.items.map(item => <li key={item.id} className="flex items-center justify-between gap-3 py-3">
                 <span>{item.quantity} × {item.name}</span>
-                <span className="text-sm font-semibold">{paid ? item.status === "PREPARING" ? "Preparing · " + item.prepMinutes + " min estimated prep" : pickupStatus[item.status] : pickupMoney(item.unitPricePaise * item.quantity)}</span>
+                <span className="max-w-[55%] text-right text-xs font-semibold text-[var(--guest-muted)] sm:text-sm">{paid ? item.status === "PREPARING" ? "Preparing · " + item.prepMinutes + " min estimated prep" : pickupStatus[item.status] : pickupMoney(item.unitPricePaise * item.quantity)}</span>
               </li>)}
             </ul>
             <p className="mt-4 font-bold">Total {pickupMoney(tracking.amountPaise)}</p>
@@ -276,9 +295,12 @@ function PickupGuest({branch}: {branch: string}) {
           {awaitingConfirmation && <p className="mt-3 text-sm">Keep this page open. Your pickup number appears after payment confirmation.</p>}
           {collected && <button type="button" className={primary + " mt-4"} onClick={() => {save(null); setTracking(null); setCart({}); navigate("menu");}}>Start a new order</button>}
           {error && <p role="alert" className="mt-3 text-[var(--guest-danger)]">{error}</p>}
+          </div>
         </div> : <div className="rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] p-8 text-center">
-          <p>No orders found yet.</p>
-          <button type="button" className="mt-4 font-bold text-[var(--guest-link)]" onClick={() => navigate("menu")}>Explore the menu</button>
+          <div className="mx-auto mb-4 grid size-12 place-items-center rounded-xl bg-[var(--guest-tint)] text-[var(--guest-link)]"><ReceiptText size={22} aria-hidden/></div>
+          <h2 className="font-bold">No current order</h2>
+          <p className="mx-auto mt-2 max-w-xs text-sm text-[var(--guest-muted)]">After you pay, your pickup number and kitchen updates will appear here.</p>
+          <button type="button" className={primary + " mt-5"} onClick={() => navigate("menu")}>Browse menu</button>
         </div>}
       </section>}
       {initialized && view === "account" && <section className="mx-auto max-w-xl">
@@ -291,22 +313,25 @@ function PickupGuest({branch}: {branch: string}) {
         </div>
       </section>}
     </div>
-    {view === "menu" && menu && <GuestMenuCategories categories={menu.categories} items={items} activeCategory={activeCategory}
+    {view === "menu" && menu && menu.categories.filter(category => category.items.length > 0).length > 4 && <GuestMenuCategories categories={menu.categories} items={items} activeCategory={activeCategory}
       open={categoryOpen} onOpen={() => setCategoryOpen(true)} onClose={() => setCategoryOpen(false)} onSelect={chooseCategory}/>}
     {initialized && (menu || session) && <GuestBottomNav selfService active={view} onNavigate={navigate}/>}
-    {browsing && !session && count > 0 && <div className="fixed inset-x-0 bottom-[72px] z-40 border-t border-[var(--guest-border)] bg-[var(--guest-surface)] p-4 shadow-lg">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-        <div><div className="text-xs font-bold">{count} {count === 1 ? "item" : "items"} in your cart</div>
-          <div className="mt-1 text-sm font-bold">{pickupMoney(total)}</div></div>
-        <button type="button" onClick={() => setShowCart(true)} className="inline-flex items-center gap-2 rounded-full bg-[var(--guest-accent)] px-6 py-3 text-sm font-bold text-[var(--guest-accent-text)]"><ShoppingBag size={15}/> View cart</button>
-      </div>
+    {browsing && !session && count > 0 && <div className="fixed inset-x-0 bottom-[calc(70px+env(safe-area-inset-bottom))] z-40 px-3 pb-2">
+      <button type="button" onClick={() => setShowCart(true)}
+        className="mx-auto flex min-h-14 w-full max-w-lg items-center gap-3 rounded-xl bg-[var(--guest-accent)] px-4 py-3 text-left text-[var(--guest-accent-text)] shadow-lg">
+        <ShoppingBag size={19} aria-hidden/>
+        <span className="grow"><span className="block font-extrabold">View cart</span>
+          <span className="block text-xs opacity-90">{count} {count === 1 ? "item" : "items"}</span></span>
+        <strong className="text-base tabular-nums">{pickupMoney(total)}</strong>
+        <ArrowRight size={17} aria-hidden/>
+      </button>
     </div>}
     {selectedDish && <GuestDishDetails item={selectedDish} quantity={cart[selectedDish.id] ?? 0} readOnly={!!session}
       onChange={delta => change(selectedDish.id, delta)} onClose={() => setDishId(null)}/>}
     {showCart && !session && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--guest-overlay)] sm:items-center sm:p-4" onClick={() => setShowCart(false)}>
       <section role="dialog" aria-modal="true" aria-label="Your cart" className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-[var(--guest-surface)] p-5 sm:rounded-[var(--guest-radius)]" onClick={event => event.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">Your order</h2>
+          <div><h2 className="text-xl font-bold">Your cart</h2><p className="mt-1 text-sm text-[var(--guest-muted)]">Pay online to send your order to the kitchen.</p></div>
           <button type="button" aria-label="Close cart" onClick={() => setShowCart(false)}><X size={20}/></button>
         </div>
         {!count && <p className="mt-4 text-sm text-[var(--guest-muted)]">Your cart is empty.</p>}
@@ -331,7 +356,7 @@ function PickupGuest({branch}: {branch: string}) {
         </ul>
         <div className="flex justify-between border-t border-[var(--guest-border)] pt-4 text-sm font-bold"><span>Item total</span><span>{pickupMoney(total)}</span></div>
         <button type="button" onClick={() => void pay()} disabled={!count || busy || cartItems.some(item => item.available === false)}
-          className={primary + " mt-5 w-full"}>Pay and order · {pickupMoney(total)}</button>
+          className={primary + " mt-5 w-full"}><CreditCard aria-hidden size={17} className="mr-2 inline"/> Pay {pickupMoney(total)}</button>
       </section>
     </div>}
   </main>;

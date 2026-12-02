@@ -42,8 +42,8 @@ export function GuestMenuHome({branding, locationLabel, cart, onOpen, onChange, 
   </section>;
 }
 
-export function GuestMenuBrowse({branding, locationLabel, cart, onOpen, onChange, categories, search, onSearch, activeCategory, onCategory, selfService = false, readOnly}:
-  Dishes & {categories: GuestMenuCategory[]; search: string; onSearch: (value: string) => void; activeCategory: string; onCategory: (id: string) => void; selfService?: boolean}) {
+export function GuestMenuBrowse({branding, locationLabel, cart, onOpen, onChange, categories, search, onSearch, activeCategory, onCategory, selfService = false, readOnly, showHero = true}:
+  Dishes & {categories: GuestMenuCategory[]; search: string; onSearch: (value: string) => void; activeCategory: string; onCategory: (id: string) => void; selfService?: boolean; showHero?: boolean}) {
   const query = search.trim().toLowerCase();
   const sections = categories.filter(category => category.items.length > 0);
   const results = sections.filter(category => activeCategory === "all" || category.id === activeCategory)
@@ -51,8 +51,8 @@ export function GuestMenuBrowse({branding, locationLabel, cart, onOpen, onChange
     .filter(result => result.dishes.length > 0);
 
   return <>
-    <GuestBrandHero branding={branding} tableName={locationLabel} compact
-      fallbackText={selfService ? "Explore our menu and order for counter collection." : undefined}/>
+    {showHero && <GuestBrandHero branding={branding} tableName={locationLabel} compact
+      fallbackText={selfService ? "Explore our menu and order for counter collection." : undefined}/>}
     <div id="guest-menu"/>
     <label className="mb-4 flex items-center gap-3 rounded-[var(--guest-radius)] border border-[var(--guest-border)] bg-[var(--guest-surface)] px-4 py-3">
       <Search size={19} className="text-[var(--guest-muted)]"/>
