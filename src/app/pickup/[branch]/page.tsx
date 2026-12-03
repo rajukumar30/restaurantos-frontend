@@ -9,7 +9,7 @@ import {GuestPageTitle,GuestProfile} from "@/components/guest-profile";
 import GuestOrderLink from "@/components/guest-order-link";
 import PickupOrderTracking, {pickupTrackingLabel} from "@/components/pickup-order-tracking";
 import {GuestCart} from "@/components/guest-cart";
-import PickupPayment, {PickupContactForm, pickupPaymentNames, type PickupContact, type PickupPaymentMethod, type UpiState} from "@/components/pickup-payment";
+import PickupPayment, {GuestContactFields, PickupContactForm, pickupPaymentNames, type PickupContact, type PickupPaymentMethod, type UpiState} from "@/components/pickup-payment";
 import type {GuestDish} from "@/components/guest-dish-card";
 import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, type GuestMenuCategory} from "@/components/guest-menu-views";
 import {readGuestDraft} from "@/lib/guest-cart-draft";
@@ -21,7 +21,7 @@ import {razorpayLoader, supportedUpiApps, type CustomUpiCheckout, type UpiAppCod
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
 type Choice = {itemId: string; quantity: number};
 type Checkout = {keyId: string; gatewayOrderId: string; amountPaise: number; paid: boolean};
-type Session = {token: string; items: Choice[]};
+type Session = {token: string; items: Choice[]; notes?: string};
 type SavedOrders = {session: Session | null; previous: string[]};
 const orderToken = /^[a-f0-9]{64}$/;
 type PickupView = GuestView | "payment";
@@ -56,6 +56,7 @@ function PickupGuest({branch}: {branch: string}) {
   const path = "/public/pickup/" + encodeURIComponent(branch);
   const storageKey = "orvilo_pickup_" + branch;
   const cartKey = "orvilo_pickup_cart_" + branch;
+  const profileKey = "orvilo_pickup_profile_" + branch;
   const [menu, setMenu] = useState<Menu | null>(null);
   const [menuError, setMenuError] = useState("");
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -74,6 +75,8 @@ function PickupGuest({branch}: {branch: string}) {
   const [requestedView, setView] = useState<PickupView>("home");
   const [contact, setContact] = useState<PickupContact | null>(null);
   const [editingContact, setEditingContact] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [notes, setNotes] = useState("");
   const [checkoutTotal, setCheckoutTotal] = useState<number | null>(null);
   const view = requestedView === "payment" && tracking?.paidAt ? "orders" : requestedView;
   const [activeCategory, setActiveCategory] = useState("all");
@@ -103,26 +106,36 @@ function PickupGuest({branch}: {branch: string}) {
       setPrevious(prior);
       if ((valid || prior.length) && !new URLSearchParams(window.location.search).has("view")) setView("orders");
     } catch { /* Current session is still usable without storage. */ }
+    try {
+      const saved = JSON.parse(localStorage.getItem(profileKey) ?? "null");
+      if (typeof saved?.name === "string" && saved.name.trim() && saved.name.length <= 120 &&
+          typeof saved.phone === "string" && /^\+91[6-9]\d{9}$/.test(saved.phone)) setContact(saved);
+    } catch { /* Checkout remains available without storage. */ }
     if (restoredSession) {
+      setNotes(restoredSession.notes ?? "");
       setCart(Object.fromEntries(restoredSession.items.map(({itemId, quantity}) => [itemId, quantity])));
     } else {
-      try { setCart(readGuestDraft(sessionStorage.getItem(cartKey), Date.now()).cart); } catch { /* Cart remains usable in memory. */ }
+      try {
+        const draft = readGuestDraft(sessionStorage.getItem(cartKey), Date.now());
+        setCart(draft.cart);
+        setNotes(draft.notes);
+      } catch { /* Cart remains usable in memory. */ }
     }
     setInitialized(true);
     const abort = new AbortController();
     pickupRequest<Menu>(path + "/menu", {signal: abort.signal}).then(setMenu)
       .catch(e => { if (!abort.signal.aborted) setMenuError(e.message); });
     return () => abort.abort();
-  }, [path, storageKey, cartKey]);
+  }, [path, storageKey, cartKey, profileKey]);
 
   useEffect(() => {
     if (!initialized) return;
     try {
       if (!session && Object.values(cart).some(quantity => quantity > 0)) {
-        sessionStorage.setItem(cartKey, JSON.stringify({cart, updatedAt: Date.now()}));
+        sessionStorage.setItem(cartKey, JSON.stringify({cart, notes, updatedAt: Date.now()}));
       } else sessionStorage.removeItem(cartKey);
     } catch { /* Cart remains usable in memory. */ }
-  }, [cart, cartKey, initialized, session]);
+  }, [cart, cartKey, initialized, notes, session]);
 
   useEffect(() => {
     function syncView() {
@@ -131,6 +144,7 @@ function PickupGuest({branch}: {branch: string}) {
       setView(requested === "payment" ? "payment" : requested === "service" ? "menu" : guestViewFromUrl(window.location.search, window.location.hash));
       setCategoryOpen(false);
       setShowCart(false);
+      setEditingProfile(false);
       setDishId(null);
     }
     if (window.location.search || window.location.hash) syncView();
@@ -144,6 +158,7 @@ function PickupGuest({branch}: {branch: string}) {
     setView(target);
     setCategoryOpen(false);
     setShowCart(false);
+    setEditingProfile(false);
     setDishId(null);
     if (target === "menu") setActiveCategory("all");
     const url = window.location.pathname + (target === "home" ? "" : "?view=" + target);
@@ -261,6 +276,7 @@ function PickupGuest({branch}: {branch: string}) {
     const next = Math.max(0, Math.min(20, quantity + delta));
     if (next === quantity) return;
     if (session) archiveCheckout();
+    if (paid) setNotes("");
     setCart(current => ({...(paid ? {} : current), [itemId]: next}));
   }
   function chooseCategory(id: string) {
@@ -296,6 +312,14 @@ function PickupGuest({branch}: {branch: string}) {
     }).catch(() => { /* The gateway webhook and tracking can still complete checkout. */ });
   }
 
+  function saveProfile(details: PickupContact | null) {
+    setContact(details);
+    try {
+      if (details) localStorage.setItem(profileKey, JSON.stringify(details));
+      else localStorage.removeItem(profileKey);
+    } catch { /* Profile remains available in this tab. */ }
+  }
+
   async function preparePayment() {
     if (!contact) return null;
     const next = session ?? {
@@ -303,12 +327,12 @@ function PickupGuest({branch}: {branch: string}) {
       items: cartItems.map(item => ({itemId: item.id, quantity: cart[item.id]})),
     };
     if (!next.items.length) return null;
-    save(next);
+    save({...next, notes});
     try {
       const checkout = await pickupRequest<Checkout>(path + "/checkout", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-Pickup-Token": next.token},
-        body: JSON.stringify({items: next.items, guestName: contact.name, guestPhone: contact.phone}),
+        body: JSON.stringify({items: next.items, guestName: contact.name, guestPhone: contact.phone, notes: notes.trim() || null}),
       });
       if (checkout.paid) {
         verifyPayment(next.token);
@@ -526,7 +550,7 @@ function PickupGuest({branch}: {branch: string}) {
       {initialized && view === "payment" && (!contact || editingContact ? <PickupContactForm
         contact={contact} items={paymentItems} total={paymentTotal}
         onBack={contact ? () => setEditingContact(false) : backToCart}
-        onContinue={details => {setContact(details); setEditingContact(false);}}/> :
+        onContinue={details => {saveProfile(details); setEditingContact(false);}}/> :
         <PickupPayment items={paymentItems} total={paymentTotal}
         busy={busy}
         canPay={!!menu && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
@@ -602,10 +626,22 @@ function PickupGuest({branch}: {branch: string}) {
       </section>}
       {initialized && view === "account" && <section className="mx-auto max-w-xl">
         <GuestPageTitle restaurant={branding.displayName} title="My account"/>
-        <GuestProfile name="Guest customer" status="Guest checkout profile">
-          <p className="mt-2 text-sm text-[var(--guest-muted)]">You can order without signing in. Track your orders on this device.</p>
-          <button type="button" className={primary + " mt-4"} onClick={() => navigate("orders")}>View my orders</button>
-        </GuestProfile>
+        {editingProfile ? <GuestContactFields contact={contact} heading={contact ? "Edit guest profile" : "Guest sign-in"}
+          description="Save your name and mobile number for faster checkout on this device."
+          submitLabel={contact ? "Save details" : "Save guest profile"}
+          onSubmit={details => {saveProfile(details); setEditingProfile(false);}}
+          onCancel={() => setEditingProfile(false)}/> :
+          <GuestProfile name={contact?.name ?? "Guest customer"} status={contact ? "Profile on this device" : "Guest account"}>
+            {contact ? <div className="space-y-3">
+              <p className="text-sm text-[var(--guest-muted)]">Mobile number <strong>{contact.phone}</strong></p>
+              <button type="button" className="mr-4 min-h-11 text-sm font-semibold text-[var(--guest-link)]"
+                onClick={() => setEditingProfile(true)}>Edit contact details</button>
+              <button type="button" className="min-h-11 text-sm font-semibold text-[var(--guest-danger)]"
+                onClick={() => saveProfile(null)}>Sign out</button>
+            </div> : <button type="button" className={primary + " mt-3"} onClick={() => setEditingProfile(true)}>Guest sign-in</button>}
+            <button type="button" className="mt-3 block min-h-11 text-sm font-semibold text-[var(--guest-link)]"
+              onClick={() => navigate("orders")}>View my orders on this device</button>
+          </GuestProfile>}
       </section>}
     </div>
     {view === "menu" && menu && <GuestMenuCategories categories={menu.categories} items={items} activeCategory={activeCategory}
@@ -624,6 +660,16 @@ function PickupGuest({branch}: {branch: string}) {
       onChange={delta => change(selectedDish.id, delta)} onClose={() => setDishId(null)}/>}
     {showCart && <GuestCart locationLabel={menu?.branchName} cartItems={cartItems} cart={cart} total={total/100}
       onClose={()=>setShowCart(false)} change={change} error={error} disabled={cartLocked}
-      onSubmit={()=>{setError("");navigate("payment");}} submitLabel={"Continue to payment · "+pickupMoney(total)}/>}
+      onSubmit={()=>{setError("");navigate("payment");}} submitLabel={"Continue to payment · "+pickupMoney(total)}>
+      <label className="mt-4 block text-sm font-semibold">Special instructions (optional)
+        <textarea rows={2} maxLength={500} value={notes} disabled={cartLocked}
+          onChange={event => {
+            const nextNotes = event.target.value;
+            setNotes(nextNotes);
+            if (session && !paid) save({...session, notes: nextNotes});
+          }} placeholder="Preparation notes"
+          className="mt-2 w-full rounded-xl border bg-[var(--guest-surface)] p-3 font-normal"/>
+      </label>
+    </GuestCart>}
   </main>;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect, useRef, useState, type FormEvent} from "react";
+import {useEffect, useId, useRef, useState, type FormEvent} from "react";
 import {ArrowRight, ChevronRight, LoaderCircle, LockKeyhole, QrCode, Smartphone} from "lucide-react";
 import {GuestPaymentLayout, guestPaymentMethods} from "@/components/guest-payment-layout";
 import type {UpiAppCode} from "@/lib/pickup-upi";
@@ -45,6 +45,21 @@ export function PickupContactForm({contact, items, total, onBack, onContinue}: {
   onBack: () => void;
   onContinue: (contact: PickupContact) => void;
 }) {
+  return <GuestPaymentLayout items={items} total={total} title="Checkout" onBack={onBack}>
+    <GuestContactFields contact={contact} heading="Contact details" description="So the restaurant can contact you about your order."
+      submitLabel="Continue to payment" onSubmit={onContinue}/>
+  </GuestPaymentLayout>;
+}
+
+export function GuestContactFields({contact, heading, description, submitLabel, onSubmit, onCancel}: {
+  contact: PickupContact | null;
+  heading: string;
+  description: string;
+  submitLabel: string;
+  onSubmit: (contact: PickupContact) => void;
+  onCancel?: () => void;
+}) {
+  const headingId = useId();
   const [name, setName] = useState(contact?.name ?? "");
   const [phone, setPhone] = useState(contact?.phone.slice(3) ?? "");
   const [error, setError] = useState("");
@@ -61,15 +76,14 @@ export function PickupContactForm({contact, items, total, onBack, onContinue}: {
       setError("Enter a valid 10-digit Indian mobile number.");
       return;
     }
-    onContinue({name: fullName, phone: "+91" + mobile});
+    onSubmit({name: fullName, phone: "+91" + mobile});
   }
 
   const field = "mt-1.5 w-full rounded-xl border bg-[var(--guest-surface)] px-3 py-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-[var(--guest-primary-link)]";
-  return <GuestPaymentLayout items={items} total={total} title="Checkout" onBack={onBack}>
-    <form onSubmit={submit} className={surface + " space-y-4 p-4 sm:p-5"} aria-labelledby="contact-details">
+  return <form onSubmit={submit} className={surface + " space-y-4 p-4 sm:p-5"} aria-labelledby={headingId}>
       <div>
-        <h3 id="contact-details" className="text-base font-bold">Contact details</h3>
-        <p className="mt-1 text-sm text-[var(--guest-muted)]">So the restaurant can contact you about your order.</p>
+        <h3 id={headingId} className="text-base font-bold">{heading}</h3>
+        <p className="mt-1 text-sm text-[var(--guest-muted)]">{description}</p>
       </div>
       <label className="block text-sm font-semibold">
         Full name
@@ -81,14 +95,15 @@ export function PickupContactForm({contact, items, total, onBack, onContinue}: {
         <span className="relative block">
           <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 text-sm text-[var(--guest-muted)]">+91</span>
           <input className={field + " pl-12"} name="phone" autoComplete="tel-national" type="tel" inputMode="numeric"
-            aria-describedby="pickup-mobile-format" required maxLength={24} value={phone} onChange={event => setPhone(event.target.value)}/>
+            aria-describedby={headingId + "-phone"} required maxLength={24} value={phone} onChange={event => setPhone(event.target.value)}/>
         </span>
       </label>
-      <p id="pickup-mobile-format" className="text-xs text-[var(--guest-muted)]">10-digit Indian mobile number</p>
+      <p id={headingId + "-phone"} className="text-xs text-[var(--guest-muted)]">10-digit Indian mobile number</p>
       {error && <p role="alert" className="text-sm text-[var(--guest-danger)]">{error}</p>}
-      <button className={primary} type="submit">Continue to payment <ArrowRight size={16} aria-hidden/></button>
-    </form>
-  </GuestPaymentLayout>;
+      <button className={primary} type="submit">{submitLabel} <ArrowRight size={16} aria-hidden/></button>
+      {onCancel && <button type="button" onClick={onCancel}
+        className="min-h-11 w-full rounded-xl border text-sm font-semibold">Cancel</button>}
+    </form>;
 }
 
 type Props = {

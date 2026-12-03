@@ -3,7 +3,7 @@ export const pickupMoney = (paise: number) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR",
 }).format(paise / 100);
 export type PickupItem = {id: string; name: string; quantity: number; unitPricePaise: number; prepMinutes: number; status: "PREPARING" | "READY" | "COLLECTED"};
-export type PickupOrder = {id: string; pickupNumber: string | null; paidAt: string | null; amountPaise: number; items: PickupItem[]; contact?: {name: string; phone: string}};
+export type PickupOrder = {id: string; pickupNumber: string | null; paidAt: string | null; amountPaise: number; items: PickupItem[]; notes?: string | null; contact?: {name: string; phone: string}};
 export type PickupBranch = {id: string; name: string};
 export const pickupStatus: Record<PickupItem["status"], string> = {
   PREPARING: "Preparing",

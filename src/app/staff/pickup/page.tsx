@@ -64,6 +64,7 @@ export default function StaffPickup() {
     {!orders.length && !error && <p className="mt-6">No active pickup orders.</p>}
     <div className="mt-6 grid gap-4 lg:grid-cols-2">{orders.map(order => <article className="rounded-2xl border bg-white p-4" key={order.id}>
       <h2 className="text-xl font-black">#{order.pickupNumber}</h2>
+      {order.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm">Special instructions: {order.notes}</p>}
       <ul className="mt-2 divide-y">{order.items.map(item => <li className="flex items-center justify-between gap-3 py-3" key={item.id}>
         <div><p className="font-semibold">{item.quantity} × {item.name}</p><p className="text-sm text-[#49615e]">{pickupStatus[item.status]}{item.status === "PREPARING" && " · " + item.prepMinutes + " min prep"}</p></div>
         {item.status !== "COLLECTED" && <button type="button" disabled={!!busy} onClick={() => void advance(item)} className="rounded-xl bg-[#213d32] px-3 py-2 text-sm font-bold text-white disabled:opacity-50">

@@ -42,7 +42,10 @@ export default function PickupOrderTracking({order, loading, stopped, onBack, on
           : stage.description,
       }))} finalStage="COLLECTED"/>
       <section className="panel mt-4 p-5">
-        <h2 className="text-base font-bold">Order items</h2>
+        <h2 className="text-base font-bold">Payment receipt</h2>
+        {order.paidAt && <p className="mt-1 text-xs text-[var(--guest-muted)]">
+          Paid {new Date(order.paidAt).toLocaleString("en-IN")}
+        </p>}
         <ul className="mt-2 divide-y divide-[var(--guest-border)]">
           {order.items.map(item => <li key={item.id} className="flex justify-between gap-3 py-3 text-sm">
             <div className="min-w-0">
@@ -53,6 +56,10 @@ export default function PickupOrderTracking({order, loading, stopped, onBack, on
             <p className="shrink-0 font-semibold tabular-nums">{pickupMoney(item.quantity * item.unitPricePaise)}</p>
           </li>)}
         </ul>
+        {order.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--guest-muted)]">{order.notes}</p>}
+        <p className="mt-3 flex justify-between gap-3 border-t pt-3 text-sm font-bold">
+          <span>Amount paid</span><span>{pickupMoney(order.amountPaise)}</span>
+        </p>
       </section>
       {stopped && <p role="status" className="mt-3 text-sm text-[var(--guest-muted)]">Updates are temporarily unavailable. Showing the last known status.</p>}
       <button type="button" onClick={onMenu} className="guest-cta mt-5 flex w-full justify-center">
