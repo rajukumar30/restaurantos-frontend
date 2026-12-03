@@ -1,18 +1,19 @@
 "use client";
 
 import {useParams} from "next/navigation";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, type MouseEvent} from "react";
 import {ArrowRight, CreditCard, ReceiptText, Utensils} from "lucide-react";
 import {GuestPageHeader} from "@/components/guest-branding";
 import GuestBottomNav from "@/components/guest-bottom-nav";
 import {GuestPageTitle,GuestProfile} from "@/components/guest-profile";
-import PickupOrderCard from "@/components/pickup-order-card";
+import GuestOrderLink from "@/components/guest-order-link";
+import PickupOrderTracking, {pickupTrackingLabel} from "@/components/pickup-order-tracking";
 import {GuestCart,GuestCartBar} from "@/components/guest-cart";
 import PickupPayment, {pickupPaymentNames, type PickupPaymentMethod, type UpiState} from "@/components/pickup-payment";
 import type {GuestDish} from "@/components/guest-dish-card";
 import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, type GuestMenuCategory} from "@/components/guest-menu-views";
 import {readGuestDraft} from "@/lib/guest-cart-draft";
-import {guestViewFromUrl, type GuestView} from "@/lib/guest-routes";
+import {guestViewFromUrl, trackingOrderFromUrl, type GuestView} from "@/lib/guest-routes";
 import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
 import {PickupError, pickupMoney, pickupRequest, type PickupOrder} from "@/lib/pickup";
 import {razorpayLoader, supportsUpiChooser, type CustomUpiCheckout} from "@/lib/pickup-upi";
@@ -66,6 +67,7 @@ function PickupGuest({branch}: {branch: string}) {
   const [error, setError] = useState("");
   const [paymentNotice, setPaymentNotice] = useState("");
   const [trackingError, setTrackingError] = useState("");
+  const [trackingId, setTrackingId] = useState<string | null>(null);
   const [requestedView, setView] = useState<PickupView>("home");
   const [paymentMethod, setPaymentMethod] = useState<PickupPaymentMethod>("upi");
   const [checkoutTotal, setCheckoutTotal] = useState<number | null>(null);
@@ -115,6 +117,7 @@ function PickupGuest({branch}: {branch: string}) {
   useEffect(() => {
     function syncView() {
       const requested = new URLSearchParams(window.location.search).get("view");
+      setTrackingId(trackingOrderFromUrl(window.location.search));
       setView(requested === "payment" ? "payment" : requested === "service" ? "menu" : guestViewFromUrl(window.location.search, window.location.hash));
       setCategoryOpen(false);
       setShowCart(false);
@@ -127,6 +130,7 @@ function PickupGuest({branch}: {branch: string}) {
 
   function navigate(page: PickupView) {
     const target = page === "service" ? "menu" : page;
+    setTrackingId(null);
     setView(target);
     setCategoryOpen(false);
     setShowCart(false);
@@ -135,6 +139,25 @@ function PickupGuest({branch}: {branch: string}) {
     const url = window.location.pathname + (target === "home" ? "" : "?view=" + target);
     window.history.replaceState(window.history.state, "", url);
     window.scrollTo({top: 0, behavior: "instant"});
+  }
+
+  function trackingHref(orderId: string) {
+    return "/pickup/" + encodeURIComponent(branch) + "?view=tracking&orderId=" + encodeURIComponent(orderId);
+  }
+
+  function openTracking(event: MouseEvent<HTMLAnchorElement>, orderId: string) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setView("orders");
+    setTrackingId(orderId);
+    window.history.pushState(window.history.state, "", trackingHref(orderId));
+    window.scrollTo({top: 0, behavior: "instant"});
+  }
+
+  function orderLink(order: PickupOrder) {
+    return <GuestOrderLink key={order.id} href={trackingHref(order.id)} onClick={event => openTracking(event, order.id)}
+      number={"Pickup #" + order.pickupNumber} status={pickupTrackingLabel(order)}
+      description={[menu?.branchName, pickupMoney(order.amountPaise), order.paidAt ? new Date(order.paidAt).toLocaleDateString("en-IN") : ""].filter(Boolean).join(" · ")}/>;
   }
 
   const token = session?.token;
@@ -433,6 +456,11 @@ function PickupGuest({branch}: {branch: string}) {
   })) : cartItems.map(item => ({
     id: item.id, name: item.name, quantity: cart[item.id], total: cart[item.id] * Math.round(item.price * 100),
   }));
+  const trackedOrder = tracking && tracking.id === trackingId && paid ? tracking : Object.values(previousOrders).find(order => order.id === trackingId && order.paidAt);
+  const trackingStopped = !!trackingError || historyError;
+  const trackingLoading = !trackedOrder && !trackingStopped && (
+    (!!session && !tracking) || previous.some(priorToken => !previousOrders[priorToken])
+  );
   const menuProps = {
     branding, locationLabel: menu?.branchName, cart: visibleCart,
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
@@ -480,9 +508,11 @@ function PickupGuest({branch}: {branch: string}) {
             releasePayment();
           }
         }}/> }
-      {initialized && view === "orders" && <section className="mx-auto max-w-xl">
+      {initialized && view === "orders" && trackingId && <PickupOrderTracking order={trackedOrder} loading={trackingLoading}
+        stopped={trackingStopped} onBack={() => navigate("orders")} onMenu={() => navigate("menu")}/>}
+      {initialized && view === "orders" && !trackingId && <section className="mx-auto max-w-xl">
         <GuestPageTitle restaurant={menu?.restaurantName} title="My orders" description="Track your orders and revisit your past meals."/>
-        {paid && tracking ? <PickupOrderCard order={tracking}/> : session ? <div className="overflow-hidden rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] shadow-sm">
+        {paid && tracking ? orderLink(tracking) : session ? <div className="overflow-hidden rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] shadow-sm">
           <header className="flex items-center gap-3 border-b border-[var(--guest-border)] bg-[var(--guest-tint)] p-5">
             <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--guest-surface)] text-[var(--guest-link)]"><CreditCard size={19} aria-hidden/></div>
             <h2 className="text-xl font-extrabold" aria-live="polite">{busy ? "Opening checkout…" : awaitingConfirmation ? "Confirming payment" : "Awaiting payment"}</h2>
@@ -520,7 +550,7 @@ function PickupGuest({branch}: {branch: string}) {
           {previous.map(priorToken => {
             const order = previousOrders[priorToken];
             if (!order?.paidAt) return null;
-            return <PickupOrderCard key={order.id} order={order}/>;
+            return orderLink(order);
           })}
         </section>}
       </section>}
