@@ -1,6 +1,4 @@
 "use client";
-import {closeWorkspaceSocket} from "@/lib/realtime/workspace-socket";
-import {clearWorkspaceCache} from "@/lib/workspace-fetch";
 import Link from "next/link";
 import {OwnerServiceContext} from "@/lib/owner-service-context";
 import {readRestaurantServiceType, type RestaurantServiceType} from "@/lib/restaurant-service-type";
@@ -8,7 +6,7 @@ import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useState} from "react";
 import {TrendingUp,MessageSquare,Tag,Heart,LayoutDashboard,ChefHat,UtensilsCrossed,Smartphone,Users,Menu,X,LogOut,Sparkles,ShieldCheck,ReceiptText,Palette} from "lucide-react";
 import "./owner.css";
-import {useSessionGuard,isSessionExpired,clearSessionAndRedirect} from "@/lib/session-guard";
+import {useSessionGuard,isSessionExpired,clearSessionAndRedirect,endWorkspaceSession} from "@/lib/session-guard";
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 const featureByRoute:Record<string,string>={"/owner/pickup/orders":"GUEST_ORDERING","/owner/pickup":"GUEST_ORDERING","/owner/promotions":"GUEST_ORDERING","/owner/analytics":"OWNER_ANALYTICS","/owner/customers":"OWNER_ANALYTICS","/owner/menu":"QR_MENU","/owner/staff":"STAFF_MANAGEMENT","/owner/checkout":"GUEST_ORDERING","/owner/floor":"GUEST_ORDERING","/owner/orders":"GUEST_ORDERING","/owner/tables":"QR_MENU","/owner/website":"QR_MENU"};
 const navigation=[{href:"/owner/pickup",label:"Self-service setup",icon:ReceiptText},{href:"/owner/",label:"Overview",icon:LayoutDashboard},{href:"/owner/floor",label:"Live Floor",icon:LayoutDashboard},{href:"/owner/analytics",label:"Analytics & reports",icon:TrendingUp},{href:"/owner/orders",label:"Orders & kitchen",icon:ChefHat},{href:"/owner/checkout",label:"Guest bills & payments",icon:ReceiptText},{href:"/owner/menu",label:"Menu management",icon:UtensilsCrossed},{href:"/owner/website",label:"Customize Website",icon:Palette},{href:"/owner/tables",label:"Tables & QR",icon:Smartphone},{href:"/owner/staff",label:"Team & access",icon:Users},{href:"/owner/feedback",label:"Customer feedback",icon:MessageSquare},{href:"/owner/promotions",label:"Discounts & offers",icon:Tag},{href:"/owner/customers",label:"Customers & loyalty",icon:Heart},{href:"/owner/features",label:"Plan & features",icon:ShieldCheck},{href:"/owner/billing",label:"Billing & invoices",icon:ReceiptText}];
@@ -62,7 +60,7 @@ export default function OwnerLayout({children}:{children:React.ReactNode}){
  if(!serviceTypeAllows(pathname.replace(/\/$/,""),serviceType))return <main className="grid min-h-screen place-items-center p-6"><div className="text-center"><p className="font-semibold">This workspace is unavailable for your restaurant’s service type.</p><Link className="mt-3 inline-block underline" href={serviceType==="SELF_SERVICE_DINE_IN"?"/owner/pickup":"/owner/"}>Open restaurant workspace</Link></div></main>;
  if(requiredFeature&&!allowedFeatures.has(requiredFeature))return <main className="grid min-h-screen place-items-center bg-[#f7f7f4] p-6"><div className="max-w-md rounded-2xl border bg-white p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-[#e7764c]"/><h1 className="text-lg font-bold">Feature not available</h1><p className="mt-2 text-sm text-[#77796f]">This feature is not enabled under the restaurant&apos;s current subscription.</p><Link href="/owner/features" className="mt-5 inline-block rounded-xl bg-[#1b241f] px-5 py-3 text-sm text-white">View plan & features</Link></div></main>;
  const active=(href:string)=>pathname===href||pathname+"/"===href;
- const logout=()=>{if(!window.dispatchEvent(new Event("krlio:before-owner-signout",{cancelable:true})))return;closeWorkspaceSocket();clearWorkspaceCache();localStorage.removeItem("restaurantos_access_token");localStorage.removeItem("restaurantos_user");router.replace("/login");};
+ const logout=()=>{if(!window.dispatchEvent(new Event("krlio:before-owner-signout",{cancelable:true})))return;endWorkspaceSession();router.replace("/login");};
  return <div className="owner-portal min-h-screen bg-[#f7f7f4] text-[#20241f] lg:flex">
  {open&&<button aria-label="Close navigation" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={()=>setOpen(false)}/>}
  <aside className={`fixed inset-y-0 left-0 z-40 flex w-[260px] flex-col bg-[#1b241f] text-white transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${open?"translate-x-0":"-translate-x-full"}`}>

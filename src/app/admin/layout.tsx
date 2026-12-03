@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import {useSessionGuard,isSessionExpired,clearSessionAndRedirect} from "@/lib/session-guard";
+import {useSessionGuard,isSessionExpired,clearSessionAndRedirect,endWorkspaceSession} from "@/lib/session-guard";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Building2, ChartColumnIncreasing, ChefHat, LayoutDashboard, LogOut, Menu, PlusCircle, Settings2, ShieldCheck, X, Users, Activity, Headphones, Bell, ScrollText, SlidersHorizontal, Package, Wallet } from "lucide-react";
@@ -56,8 +56,7 @@ export default function PlatformAdminLayout({children}:{children:ReactNode}) {
   },[pathname,router]);
   useEffect(()=>setMenuOpen(false),[pathname]);
   function logout(){
-    localStorage.removeItem("restaurantos_access_token");
-    localStorage.removeItem("restaurantos_user");
+    endWorkspaceSession();
     router.replace("/login");
   }
   if(!authorized)return <div className="grid min-h-screen place-items-center bg-[#f7f4ec] text-sm text-[#77796f]">Checking platform administrator access…</div>;

@@ -6,6 +6,7 @@ import {useRouter,usePathname} from "next/navigation";
 
 const KEY="restaurantos_access_token";
 const USER="restaurantos_user";
+const API=(process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net").replace(/\/$/,"");
 export function isSessionExpired(token:string):boolean {
  try {
   const parts=token.split(".");
@@ -15,10 +16,24 @@ export function isSessionExpired(token:string):boolean {
   return typeof payload.exp!=="number"||payload.exp*1000<=Date.now()+1000;
  }catch{return true;}
 }
-export function clearSessionAndRedirect(next:string){
+function clearWorkspaceSession(){
  closeWorkspaceSocket();clearWorkspaceCache();
  localStorage.removeItem(KEY);
  localStorage.removeItem(USER);
+}
+export function endWorkspaceSession(){
+ const token=localStorage.getItem(KEY);
+ clearWorkspaceSession();
+ if(token&&!isSessionExpired(token)){
+  void fetch(API+"/api/v1/auth/logout",{
+   method:"POST",
+   headers:{Authorization:"Bearer "+token},
+   keepalive:true,
+  }).catch(()=>{ /* Local sign-out still works when the API is unreachable. */ });
+ }
+}
+export function clearSessionAndRedirect(next:string){
+ clearWorkspaceSession();
  const target=next.startsWith("/")&&!next.startsWith("//")?next:"/";
  window.location.replace("/login?reason=session-expired&next="+encodeURIComponent(target));
 }
@@ -43,8 +58,7 @@ export function useSessionGuard(enabled:boolean){
    const response=await original.call(window,input,init);
    if(response.status===401){
     const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
-    const api=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
-    if(url.startsWith(api+"/api/")&&!url.includes("/auth/login")){
+    if(url.startsWith(API+"/api/")&&!url.includes("/auth/login")){
      const token=localStorage.getItem(KEY);
      if(token)clearSessionAndRedirect(window.location.pathname);
     }
