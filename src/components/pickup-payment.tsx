@@ -24,6 +24,7 @@ type PaymentProps = {
   busy: boolean;
   canPay: boolean;
   error: string;
+  notice: string;
   onBack: () => void;
   onContinue: () => void;
   upiState: UpiState;
@@ -43,6 +44,7 @@ export default function PickupPayment({
   busy,
   canPay,
   error,
+  notice,
   onBack,
   onContinue,
   upiState,
@@ -145,6 +147,7 @@ export default function PickupPayment({
         selectedContent={
           <>
             {details}
+            {notice && <p role="status" className="mt-2 text-sm text-[var(--guest-muted)]">{notice}</p>}
             {error && (
               <p
                 role="alert"

@@ -34,7 +34,10 @@ type RazorpayOptions = {
 };
 const primary = "rounded-xl bg-[var(--guest-accent)] px-5 py-3 font-bold text-[var(--guest-accent-text)] disabled:opacity-50";
 
-const loadCheckout = razorpayLoader<new (options: RazorpayOptions) => {open(): void}>("checkout.js");
+const loadCheckout = razorpayLoader<new (options: RazorpayOptions) => {
+  on(event: "payment.failed", callback: () => void): void;
+  open(): void;
+}>("checkout.js");
 const loadCustomCheckout = razorpayLoader<new (options: {key: string}) => CustomUpiCheckout>("razorpay.js");
 type PreparedPayment = {checkout: Checkout; token: string};
 type PreparedUpi = PreparedPayment & {create: Awaited<ReturnType<typeof loadCustomCheckout>>};
@@ -60,6 +63,7 @@ function PickupGuest({branch}: {branch: string}) {
   const [busy, setBusy] = useState(false);
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
   const [error, setError] = useState("");
+  const [paymentNotice, setPaymentNotice] = useState("");
   const [trackingError, setTrackingError] = useState("");
   const [requestedView, setView] = useState<PickupView>("home");
   const [paymentMethod, setPaymentMethod] = useState<PickupPaymentMethod>("upi");
@@ -75,7 +79,6 @@ function PickupGuest({branch}: {branch: string}) {
   const upiCheckout = useRef<PreparedUpi | null>(null);
   const upiAttempt = useRef<CustomUpiCheckout | null>(null);
   const lock = useRef(false);
-  const paymentReturn = useRef(false);
   const sessionToken = useRef<string | null>(null);
 
   useEffect(() => {
@@ -149,6 +152,7 @@ function PickupGuest({branch}: {branch: string}) {
           setTrackingError("");
           if (order.paidAt) {
             setAwaitingConfirmation(false);
+            setPaymentNotice("");
             if (upiAttempt.current) {
               upiAttempt.current = null;
               setOpeningUpi(false);
@@ -231,6 +235,7 @@ function PickupGuest({branch}: {branch: string}) {
 
   function verifyPayment(token: string, paymentId?: string) {
     if (sessionToken.current !== token) return;
+    setPaymentNotice("");
     setAwaitingConfirmation(true);
     navigate("orders");
     releasePayment();
@@ -274,8 +279,9 @@ function PickupGuest({branch}: {branch: string}) {
 
   async function openStandardCheckout({checkout, token}: PreparedPayment, restaurantName: string) {
     const Razorpay = await loadCheckout();
-    paymentReturn.current = false;
-    new Razorpay({
+    let finished = false;
+    let failed = false;
+    const modal = new Razorpay({
       key: checkout.keyId, order_id: checkout.gatewayOrderId, amount: checkout.amountPaise,
       currency: "INR", name: restaurantName,
       theme: {color: validColor(branding.primaryColor, "#213D32")},
@@ -285,11 +291,19 @@ function PickupGuest({branch}: {branch: string}) {
         preferences: {show_default_blocks: false},
       }},
       handler: result => {
-        paymentReturn.current = true;
+        if (finished || sessionToken.current !== token) return;
+        finished = true;
         verifyPayment(token, result.razorpay_payment_id);
       },
-      modal: {ondismiss: () => { if (sessionToken.current === token && !paymentReturn.current) releasePayment(); }},
-    }).open();
+      modal: {ondismiss: () => {
+        if (finished || sessionToken.current !== token) return;
+        finished = true;
+        setPaymentNotice(failed ? "Payment failed. You can retry this order." : "Checkout closed before payment was confirmed.");
+        releasePayment();
+      }},
+    });
+    modal.on("payment.failed", () => { failed = true; });
+    modal.open();
   }
 
   async function pay() {
@@ -297,6 +311,7 @@ function PickupGuest({branch}: {branch: string}) {
     lock.current = true;
     setBusy(true);
     setError("");
+    setPaymentNotice("");
     try {
       const prepared = await preparePayment();
       if (!prepared) { releasePayment(); return; }
@@ -317,6 +332,7 @@ function PickupGuest({branch}: {branch: string}) {
     lock.current = true;
     setBusy(true);
     setError("");
+    setPaymentNotice("");
     setUpiState("preparing");
     let ready: PreparedUpi | null = null;
     let openedStandard = false;
@@ -352,6 +368,7 @@ function PickupGuest({branch}: {branch: string}) {
     lock.current = true;
     setBusy(true);
     setError("");
+    setPaymentNotice("");
     setOpeningUpi(true);
     try {
       const attempt = new create({key: checkout.keyId});
@@ -361,6 +378,7 @@ function PickupGuest({branch}: {branch: string}) {
         upiAttempt.current = null;
         setOpeningUpi(false);
         if (failed) setUpiState("fallback");
+        else setPaymentNotice("Payment cancelled before confirmation.");
         releasePayment();
       };
       attempt.on("payment.success", result => {
@@ -392,6 +410,7 @@ function PickupGuest({branch}: {branch: string}) {
     setTracking(null);
     setTrackingError("");
     setError("");
+    setPaymentNotice("");
     setAwaitingConfirmation(false);
     setCheckoutTotal(null);
     setUpiState("idle");
@@ -447,7 +466,7 @@ function PickupGuest({branch}: {branch: string}) {
         total={tracking?.amountPaise ?? checkoutTotal ?? (count > 0 ? total : null)}
         method={paymentMethod} onMethod={method => {setPaymentMethod(method); setError("");}} busy={busy}
         canPay={!!menu && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
-        error={error || menuError} onBack={() => {
+        error={error || menuError} notice={paymentNotice} onBack={() => {
           navigate(session ? "orders" : "menu");
           if (!session && count > 0) setShowCart(true);
         }} onContinue={() => void pay()} upiState={upiState} openingUpi={openingUpi}
@@ -456,6 +475,7 @@ function PickupGuest({branch}: {branch: string}) {
           upiAttempt.current = null;
           try { attempt?.emit("payment.cancel"); } finally {
             setOpeningUpi(false);
+            setPaymentNotice("Payment cancelled before confirmation.");
             releasePayment();
           }
         }}/> }
@@ -471,7 +491,7 @@ function PickupGuest({branch}: {branch: string}) {
             {!collected && <p className="mt-3 text-sm opacity-90">{ready ? "Show this number at the pickup counter." : "Take a seat and check back here for updates."}</p>}
           </div> : <header className="flex items-center gap-3 border-b border-[var(--guest-border)] bg-[var(--guest-tint)] p-5">
             <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[var(--guest-surface)] text-[var(--guest-link)]"><CreditCard size={19} aria-hidden/></div>
-            <h2 className="text-xl font-extrabold" aria-live="polite">{busy ? "Opening checkout…" : awaitingConfirmation ? "Confirming payment" : "Complete your payment"}</h2>
+            <h2 className="text-xl font-extrabold" aria-live="polite">{busy ? "Opening checkout…" : awaitingConfirmation ? "Confirming payment" : "Awaiting payment"}</h2>
           </header>}
           <div className="p-5">
           {trackingError && <p className="mt-2 text-sm" role="status">{trackingError}</p>}
@@ -486,6 +506,7 @@ function PickupGuest({branch}: {branch: string}) {
             <p className="mt-4 font-bold">Total {pickupMoney(tracking.amountPaise)}</p>
           </>}
           {!paid && !awaitingConfirmation && !menu && menuError && <p role="status" className="mt-3">{menuError}</p>}
+          {!paid && <p className="mt-3 text-sm text-[var(--guest-muted)]">{paymentNotice ? paymentNotice + " " : ""}The kitchen receives your order after payment is confirmed.</p>}
           {!paid && !awaitingConfirmation && <button type="button" className={primary + " mt-4"} disabled={busy || !menu} onClick={() => navigate("payment")}>
             {busy ? "Opening checkout…" : "Continue to payment"}
           </button>}
