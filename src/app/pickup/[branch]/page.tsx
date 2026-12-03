@@ -471,7 +471,11 @@ function PickupGuest({branch}: {branch: string}) {
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
     selfService: true, readOnly: checkoutPending,
   };
-  return <main className={"guest-theme min-h-screen " + (view === "payment" ? "pb-[calc(3rem+env(safe-area-inset-bottom))]" : "pb-[calc(11rem+env(safe-area-inset-bottom))]")} style={brandStyle(branding)}>
+  const confirmingPayment = view === "orders" && !trackingId && awaitingConfirmation && !paid;
+  const pageBranding = view === "payment" || confirmingPayment
+    ? {...branding, backgroundColor: "#EEF2F5"}
+    : branding;
+  return <main className={"guest-theme min-h-screen " + (view === "payment" ? "pb-[calc(3rem+env(safe-area-inset-bottom))]" : "pb-[calc(11rem+env(safe-area-inset-bottom))]")} style={brandStyle(pageBranding)}>
     <GuestPageHeader branding={branding} tableName={menu?.branchName}/>
     <div className={"mx-auto px-4 py-5 sm:px-8 sm:py-8 " + (view === "payment" ? "max-w-5xl" : "max-w-3xl")}>
       {!initialized && <p role="status">Loading restaurant…</p>}
@@ -519,7 +523,7 @@ function PickupGuest({branch}: {branch: string}) {
         }}/> }
       {initialized && view === "orders" && trackingId && <PickupOrderTracking order={trackedOrder} loading={trackingLoading}
         stopped={trackingStopped} onBack={() => navigate("orders")} onMenu={() => navigate("menu")}/>}
-      {initialized && view === "orders" && !trackingId && awaitingConfirmation && !paid &&
+      {initialized && confirmingPayment &&
         <section className="mx-auto grid min-h-[50svh] max-w-md place-content-center px-4 text-center" role="status">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl bg-[var(--guest-tint)] text-[var(--guest-primary-link)]">
             <LoaderCircle size={28} className="motion-safe:animate-spin" aria-hidden/>
