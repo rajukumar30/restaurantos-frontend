@@ -466,9 +466,9 @@ function PickupGuest({branch}: {branch: string}) {
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
     selfService: true, readOnly: checkoutPending,
   };
-  return <main className="guest-theme min-h-screen pb-[calc(11rem+env(safe-area-inset-bottom))]" style={brandStyle(branding)}>
+  return <main className={"guest-theme min-h-screen " + (view === "payment" ? "pb-[calc(3rem+env(safe-area-inset-bottom))]" : "pb-[calc(11rem+env(safe-area-inset-bottom))]")} style={brandStyle(branding)}>
     <GuestPageHeader branding={branding} tableName={menu?.branchName}/>
-    <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-8">
+    <div className={"mx-auto px-4 py-5 sm:px-8 sm:py-8 " + (view === "payment" ? "max-w-5xl" : "max-w-3xl")}>
       {!initialized && <p role="status">Loading restaurant…</p>}
       {initialized && browsing && !menu && <div className="panel py-12 text-center text-sm text-[var(--guest-muted)]">
         <p role={menuError ? "alert" : "status"}>{menuError || "Loading restaurant menu…"}</p>

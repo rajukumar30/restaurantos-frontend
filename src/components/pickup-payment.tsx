@@ -34,7 +34,7 @@ type PaymentProps = {
 };
 
 const action =
-  "flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--guest-accent)] px-4 py-2.5 text-sm font-bold text-[var(--guest-accent-text)] disabled:opacity-50";
+  "flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--guest-accent)] px-3 py-2.5 text-sm font-semibold text-[var(--guest-accent-text)] hover:opacity-90 disabled:opacity-50 motion-safe:transition-opacity";
 
 export default function PickupPayment({
   items,
@@ -97,7 +97,7 @@ export default function PickupPayment({
           type="button"
           disabled={blocked}
           onClick={onContinue}
-          className={useRazorpay ? action + " mt-3" : "mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--guest-link)] disabled:opacity-50"}
+          className={useRazorpay ? action + " mt-3" : "mt-1 flex min-h-10 w-full items-center justify-center gap-2 rounded-md px-2 text-center text-xs font-semibold text-[var(--guest-link)] hover:bg-[var(--guest-tint)] disabled:opacity-50"}
         >
           <QrCode size={17} aria-hidden />
           {useRazorpay
@@ -109,7 +109,7 @@ export default function PickupPayment({
       <>
         <p className="mb-3 text-sm text-[var(--guest-muted)]">
           {method === "card"
-            ? "Razorpay opens a secure form for your card number, expiry date, and CVV."
+            ? "Enter your card details in Razorpay’s secure form."
             : "Choose your bank in Razorpay to continue."}
         </p>
         <button
@@ -129,6 +129,7 @@ export default function PickupPayment({
     );
   return (
     <GuestPaymentLayout
+      title="Checkout"
       items={items}
       total={total}
       busy={busy}
@@ -159,7 +160,7 @@ export default function PickupPayment({
           </>
         }
       />
-      <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-[var(--guest-muted)]">
+      <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs text-[var(--guest-muted)]">
         <LockKeyhole size={13} aria-hidden /> Payments processed by Razorpay.
       </p>
     </GuestPaymentLayout>
