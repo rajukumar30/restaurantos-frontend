@@ -12,6 +12,7 @@ import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, t
 import {guestViewFromUrl, type GuestView} from "@/lib/guest-routes";
 import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
 import {PickupError, pickupMoney, pickupRequest, pickupStatus, type PickupOrder} from "@/lib/pickup";
+import {findUpiApps, razorpayLoader, type CustomUpiCheckout, type UpiApp, type UpiAppCode} from "@/lib/pickup-upi";
 
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
 type Choice = {itemId: string; quantity: number};
@@ -27,30 +28,10 @@ type RazorpayOptions = {
   theme: {color: string};
   handler: (result: {razorpay_payment_id: string}) => void; modal: {ondismiss: () => void};
 };
-type CheckoutWindow = Window & {Razorpay?: new (options: RazorpayOptions) => {open(): void}};
 const primary = "rounded-xl bg-[var(--guest-accent)] px-5 py-3 font-bold text-[var(--guest-accent-text)] disabled:opacity-50";
 
-let checkoutScript: Promise<void> | undefined;
-function loadCheckout() {
-  if ((window as CheckoutWindow).Razorpay) return Promise.resolve();
-  checkoutScript ??= new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    const fail = () => {
-      script.remove();
-      reject(new Error("Could not open payment checkout. Please try again."));
-    };
-    const timeout = window.setTimeout(fail, 12000);
-    script.onload = () => { window.clearTimeout(timeout); resolve(); };
-    script.onerror = () => { window.clearTimeout(timeout); fail(); };
-    document.head.appendChild(script);
-  }).catch(error => {
-    checkoutScript = undefined;
-    throw error;
-  });
-  return checkoutScript;
-}
+const loadCheckout = razorpayLoader<new (options: RazorpayOptions) => {open(): void}>("checkout.js");
+const loadCustomCheckout = razorpayLoader<new (options: {key: string}) => CustomUpiCheckout>("razorpay.js");
 
 export default function PickupPage() {
   const {branch} = useParams<{branch: string}>();
@@ -79,6 +60,10 @@ function PickupGuest({branch}: {branch: string}) {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [showCart, setShowCart] = useState(false);
   const [dishId, setDishId] = useState<string | null>(null);
+  const [upiApps, setUpiApps] = useState<UpiApp[] | null>(null);
+  const [launchingApp, setLaunchingApp] = useState("");
+  const upiCheckout = useRef<{checkout: Checkout; token: string; create: Awaited<ReturnType<typeof loadCustomCheckout>>} | null>(null);
+  const upiAttempt = useRef<CustomUpiCheckout | null>(null);
   const lock = useRef(false);
   const paymentReturn = useRef(false);
 
@@ -136,7 +121,15 @@ function PickupGuest({branch}: {branch: string}) {
         if (!abort.signal.aborted) {
           setTracking(current => current?.paidAt && !order.paidAt ? current : order);
           setTrackingError("");
-          if (order.paidAt) setAwaitingConfirmation(false);
+          if (order.paidAt) {
+            setAwaitingConfirmation(false);
+            if (upiAttempt.current) {
+              upiAttempt.current = null;
+              setLaunchingApp("");
+              lock.current = false;
+              setBusy(false);
+            }
+          }
         }
       } catch (e) {
         if (!abort.signal.aborted && (!(e instanceof PickupError) || e.status !== 404)) {
@@ -175,16 +168,29 @@ function PickupGuest({branch}: {branch: string}) {
     } catch { /* Checkout remains available in this tab. */ }
   }
 
-  async function pay() {
-    if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu) return;
+  function releasePayment() {
+    lock.current = false;
+    setBusy(false);
+  }
+
+  function verifyPayment(token: string, paymentId?: string) {
+    setAwaitingConfirmation(true);
+    navigate("orders");
+    releasePayment();
+    if (!paymentId) return;
+    void pickupRequest<PickupOrder>(path + "/verify?paymentId=" + encodeURIComponent(paymentId), {
+      method: "POST", headers: {"X-Pickup-Token": token},
+    }).then(order => {
+      if (order.paidAt) { setTracking(order); setAwaitingConfirmation(false); }
+    }).catch(() => { /* The gateway webhook and tracking can still complete checkout. */ });
+  }
+
+  async function preparePayment() {
     const next = session ?? {
       token: Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join(""),
       items: Object.entries(cart).filter(([, quantity]) => quantity > 0).map(([itemId, quantity]) => ({itemId, quantity})),
     };
-    if (!next.items.length) return;
-    lock.current = true;
-    setBusy(true);
-    setError("");
+    if (!next.items.length) return null;
     save(next);
     try {
       const checkout = await pickupRequest<Checkout>(path + "/checkout", {
@@ -193,16 +199,45 @@ function PickupGuest({branch}: {branch: string}) {
         body: JSON.stringify({items: next.items}),
       });
       if (checkout.paid) {
-        setAwaitingConfirmation(true);
-        navigate("orders");
-        lock.current = false;
-        setBusy(false);
-        return;
+        verifyPayment(next.token);
+        return null;
       }
       setCheckoutTotal(checkout.amountPaise);
-      await loadCheckout();
-      const Razorpay = (window as CheckoutWindow).Razorpay;
-      if (!Razorpay) throw new Error("Payment checkout is unavailable.");
+      return {checkout, token: next.token};
+    } catch (e) {
+      if (e instanceof PickupError && e.status === 409 && !session) {
+        save(null);
+        setCheckoutTotal(null);
+        navigate("menu");
+      }
+      throw e;
+    }
+  }
+
+  async function pay(useStandardUpi = false) {
+    if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const prepared = await preparePayment();
+      if (!prepared) { releasePayment(); return; }
+      const {checkout, token} = prepared;
+      if (paymentMethod === "upi" && !useStandardUpi) {
+        upiCheckout.current = null;
+        try {
+          const create = await loadCustomCheckout();
+          const supported = await findUpiApps(new create({key: checkout.keyId}));
+          upiCheckout.current = {checkout, token, create};
+          setUpiApps(supported);
+        } catch {
+          setUpiApps([]);
+        } finally {
+          releasePayment();
+        }
+        return;
+      }
+      const Razorpay = await loadCheckout();
       paymentReturn.current = false;
       new Razorpay({
         key: checkout.keyId, order_id: checkout.gatewayOrderId, amount: checkout.amountPaise,
@@ -215,31 +250,51 @@ function PickupGuest({branch}: {branch: string}) {
         }},
         handler: result => {
           paymentReturn.current = true;
-          setAwaitingConfirmation(true);
-          navigate("orders");
-          lock.current = false;
-          setBusy(false);
-          void pickupRequest<PickupOrder>(path + "/verify?paymentId=" + encodeURIComponent(result.razorpay_payment_id), {
-            method: "POST", headers: {"X-Pickup-Token": next.token},
-          }).then(order => {
-            if (order.paidAt) { setTracking(order); setAwaitingConfirmation(false); }
-          }).catch(() => { /* Verified gateway webhook and tracking will complete checkout. */ });
+          verifyPayment(token, result.razorpay_payment_id);
         },
-        modal: {ondismiss: () => {
-          if (paymentReturn.current) return;
-          lock.current = false;
-          setBusy(false);
-        }},
+        modal: {ondismiss: () => { if (!paymentReturn.current) releasePayment(); }},
       }).open();
     } catch (e) {
-      if (e instanceof PickupError && e.status === 409 && !session) {
-        save(null);
-        setCheckoutTotal(null);
-        navigate("menu");
-      }
       setError(e instanceof Error ? e.message : "Unable to open checkout.");
-      lock.current = false;
-      setBusy(false);
+      releasePayment();
+    }
+  }
+
+  function launchUpi(code: UpiAppCode) {
+    const prepared = upiCheckout.current;
+    const app = upiApps?.find(option => option.code === code);
+    if (!prepared || !app || prepared.token !== token || lock.current || awaitingConfirmation || tracking?.paidAt) return;
+    const {checkout, token: attemptToken, create} = prepared;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    setLaunchingApp(code === "any" ? "your UPI app" : app.name);
+    try {
+      const attempt = new create({key: checkout.keyId});
+      upiAttempt.current = attempt;
+      const fail = (message: string) => {
+        if (upiAttempt.current !== attempt) return;
+        upiAttempt.current = null;
+        setLaunchingApp("");
+        setError(message);
+        releasePayment();
+      };
+      attempt.on("payment.success", result => {
+        if (upiAttempt.current !== attempt) return;
+        upiAttempt.current = null;
+        setLaunchingApp("");
+        verifyPayment(attemptToken, result?.razorpay_payment_id);
+      });
+      attempt.on("payment.error", () => fail("UPI payment did not complete. Try another app or use more UPI options."));
+      attempt.on("payment.failed", () => fail("UPI payment did not complete. Try another app or use more UPI options."));
+      attempt.on("payment.cancel", () => fail("Payment attempt cancelled. You can try again."));
+      // Launch directly from the app button's click so the browser permits switching apps.
+      attempt.createPayment({order_id: checkout.gatewayOrderId, amount: checkout.amountPaise, currency: "INR", method: "upi"}, {app: code});
+    } catch {
+      upiAttempt.current = null;
+      setLaunchingApp("");
+      setError("Could not open your UPI app. Try more UPI options.");
+      releasePayment();
     }
   }
 
@@ -293,7 +348,15 @@ function PickupGuest({branch}: {branch: string}) {
         error={error || menuError} onBack={() => {
           navigate(session ? "orders" : "menu");
           if (!session && count > 0) setShowCart(true);
-        }} onContinue={() => void pay()}/>}
+        }} onContinue={() => void pay()} upiApps={upiApps} launchingApp={launchingApp}
+        onUpiApp={launchUpi} onUpiFallback={() => void pay(true)} onCancelUpi={() => {
+          const attempt = upiAttempt.current;
+          upiAttempt.current = null;
+          try { attempt?.emit("payment.cancel"); } finally {
+            setLaunchingApp("");
+            releasePayment();
+          }
+        }}/> }
       {initialized && view === "orders" && <section className="mx-auto max-w-xl">
         <h1 className="mb-5 text-3xl font-black">My orders</h1>
         {session ? <div className="overflow-hidden rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] shadow-sm">
@@ -325,7 +388,7 @@ function PickupGuest({branch}: {branch: string}) {
             {busy ? "Opening checkout…" : "Continue to payment"}
           </button>}
           {awaitingConfirmation && <p className="mt-3 text-sm">Keep this page open. Your pickup number appears after payment confirmation.</p>}
-          {collected && <button type="button" className={primary + " mt-4"} onClick={() => {save(null); setTracking(null); setCheckoutTotal(null); setCart({}); navigate("menu");}}>Start a new order</button>}
+          {collected && <button type="button" className={primary + " mt-4"} onClick={() => {save(null); setTracking(null); setCheckoutTotal(null); setUpiApps(null); upiCheckout.current = null; setCart({}); navigate("menu");}}>Start a new order</button>}
           {error && <p role="alert" className="mt-3 text-[var(--guest-danger)]">{error}</p>}
           </div>
         </div> : <div className="rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] p-8 text-center">
