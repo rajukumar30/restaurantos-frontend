@@ -9,7 +9,7 @@ import {GuestPageTitle,GuestProfile} from "@/components/guest-profile";
 import GuestOrderLink from "@/components/guest-order-link";
 import PickupOrderTracking, {pickupTrackingLabel} from "@/components/pickup-order-tracking";
 import {GuestCart} from "@/components/guest-cart";
-import PickupPayment, {pickupPaymentNames, type PickupPaymentMethod, type UpiState} from "@/components/pickup-payment";
+import PickupPayment, {PickupContactForm, pickupPaymentNames, type PickupContact, type PickupPaymentMethod, type UpiState} from "@/components/pickup-payment";
 import type {GuestDish} from "@/components/guest-dish-card";
 import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, type GuestMenuCategory} from "@/components/guest-menu-views";
 import {readGuestDraft} from "@/lib/guest-cart-draft";
@@ -72,6 +72,8 @@ function PickupGuest({branch}: {branch: string}) {
   const [trackingError, setTrackingError] = useState("");
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [requestedView, setView] = useState<PickupView>("home");
+  const [contact, setContact] = useState<PickupContact | null>(null);
+  const [editingContact, setEditingContact] = useState(false);
   const [checkoutTotal, setCheckoutTotal] = useState<number | null>(null);
   const view = requestedView === "payment" && tracking?.paidAt ? "orders" : requestedView;
   const [activeCategory, setActiveCategory] = useState("all");
@@ -295,6 +297,7 @@ function PickupGuest({branch}: {branch: string}) {
   }
 
   async function preparePayment() {
+    if (!contact) return null;
     const next = session ?? {
       token: Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join(""),
       items: cartItems.map(item => ({itemId: item.id, quantity: cart[item.id]})),
@@ -305,7 +308,7 @@ function PickupGuest({branch}: {branch: string}) {
       const checkout = await pickupRequest<Checkout>(path + "/checkout", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-Pickup-Token": next.token},
-        body: JSON.stringify({items: next.items}),
+        body: JSON.stringify({items: next.items, guestName: contact.name, guestPhone: contact.phone}),
       });
       if (checkout.paid) {
         verifyPayment(next.token);
@@ -486,6 +489,11 @@ function PickupGuest({branch}: {branch: string}) {
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
     selfService: true, readOnly: cartLocked,
   };
+  const paymentTotal = tracking?.amountPaise ?? checkoutTotal ?? (count > 0 ? total : null);
+  function backToCart() {
+    navigate("menu");
+    if (count > 0) setShowCart(true);
+  }
   const confirmingPayment = view === "orders" && !trackingId && awaitingConfirmation && !paid;
   const pageBranding = view === "payment" || confirmingPayment
     ? {...branding, backgroundColor: "#EEF2F5"}
@@ -515,14 +523,16 @@ function PickupGuest({branch}: {branch: string}) {
         </>}
         {error && <p role="alert" className="mb-3 text-[var(--guest-danger)]">{error}</p>}
       </>}
-      {initialized && view === "payment" && <PickupPayment items={paymentItems}
-        total={tracking?.amountPaise ?? checkoutTotal ?? (count > 0 ? total : null)}
+      {initialized && view === "payment" && (!contact || editingContact ? <PickupContactForm
+        contact={contact} items={paymentItems} total={paymentTotal}
+        onBack={contact ? () => setEditingContact(false) : backToCart}
+        onContinue={details => {setContact(details); setEditingContact(false);}}/> :
+        <PickupPayment items={paymentItems} total={paymentTotal}
         busy={busy}
         canPay={!!menu && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
-        error={error || menuError} notice={paymentNotice} onBack={() => {
-          navigate("menu");
-          if (count > 0) setShowCart(true);
-        }} onContinue={method => void pay(method)} upiState={upiState} openingUpi={openingUpi}
+        error={error || menuError} notice={paymentNotice} onBack={backToCart}
+        onContinue={method => void pay(method)} upiState={upiState} openingUpi={openingUpi}
+        onEditContact={() => setEditingContact(true)}
         onSelectApp={() => {
           setUpiState(current => current === "test" ? current : "idle");
           setError("");
@@ -535,7 +545,7 @@ function PickupGuest({branch}: {branch: string}) {
             setPaymentNotice("Payment cancelled before confirmation.");
             releasePayment();
           }
-        }}/> }
+        }}/> )}
       {initialized && view === "orders" && trackingId && <PickupOrderTracking order={trackedOrder} loading={trackingLoading}
         stopped={trackingStopped} onBack={() => navigate("orders")} onMenu={() => navigate("menu")}/>}
       {initialized && confirmingPayment &&

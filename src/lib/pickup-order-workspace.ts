@@ -26,6 +26,7 @@ function pickupOrderRows(orders: PickupOrder[]) {
           .join(", "),
         createdAt: order.paidAt,
         pickupItems: order.items,
+        contact: order.contact,
       },
     ];
   });

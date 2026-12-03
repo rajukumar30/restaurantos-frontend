@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, type FormEvent} from "react";
 import {ArrowRight, ChevronRight, LoaderCircle, LockKeyhole, QrCode, Smartphone} from "lucide-react";
 import {GuestPaymentLayout, guestPaymentMethods} from "@/components/guest-payment-layout";
 import type {UpiAppCode} from "@/lib/pickup-upi";
@@ -36,6 +36,61 @@ function AppMark({code}: {code: UpiAppCode}) {
   </span>;
 }
 
+export type PickupContact = {name: string; phone: string};
+
+export function PickupContactForm({contact, items, total, onBack, onContinue}: {
+  contact: PickupContact | null;
+  items: Props["items"];
+  total: number | null;
+  onBack: () => void;
+  onContinue: (contact: PickupContact) => void;
+}) {
+  const [name, setName] = useState(contact?.name ?? "");
+  const [phone, setPhone] = useState(contact?.phone.slice(3) ?? "");
+  const [error, setError] = useState("");
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fullName = name.trim();
+    const mobile = phone.replace(/[\s()-]/g, "").replace(/^(?:\+91|91|0)(?=[6-9]\d{9}$)/, "");
+    if (!fullName) {
+      setError("Enter your name.");
+      return;
+    }
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      setError("Enter a valid 10-digit Indian mobile number.");
+      return;
+    }
+    onContinue({name: fullName, phone: "+91" + mobile});
+  }
+
+  const field = "mt-1.5 w-full rounded-xl border bg-[var(--guest-surface)] px-3 py-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-[var(--guest-primary-link)]";
+  return <GuestPaymentLayout items={items} total={total} title="Checkout" onBack={onBack}>
+    <form onSubmit={submit} className={surface + " space-y-4 p-4 sm:p-5"} aria-labelledby="contact-details">
+      <div>
+        <h3 id="contact-details" className="text-base font-bold">Contact details</h3>
+        <p className="mt-1 text-sm text-[var(--guest-muted)]">So the restaurant can contact you about your order.</p>
+      </div>
+      <label className="block text-sm font-semibold">
+        Full name
+        <input className={field} name="name" autoComplete="name" required maxLength={120}
+          value={name} onChange={event => setName(event.target.value)}/>
+      </label>
+      <label className="block text-sm font-semibold">
+        Mobile number
+        <span className="relative block">
+          <span aria-hidden className="pointer-events-none absolute bottom-3 left-3 text-sm text-[var(--guest-muted)]">+91</span>
+          <input className={field + " pl-12"} name="phone" autoComplete="tel-national" type="tel" inputMode="numeric"
+            aria-describedby="pickup-mobile-format" required maxLength={24} value={phone} onChange={event => setPhone(event.target.value)}/>
+        </span>
+      </label>
+      <p id="pickup-mobile-format" className="text-xs text-[var(--guest-muted)]">10-digit Indian mobile number</p>
+      {error && <p role="alert" className="text-sm text-[var(--guest-danger)]">{error}</p>}
+      <button className={primary} type="submit">Continue to payment <ArrowRight size={16} aria-hidden/></button>
+    </form>
+  </GuestPaymentLayout>;
+}
+
 type Props = {
   items: {id: string; name: string; quantity: number; total: number}[];
   total: number | null;
@@ -47,6 +102,7 @@ type Props = {
   openingUpi: boolean;
   onBack: () => void;
   onContinue: (method: PickupPaymentMethod) => void;
+  onEditContact: () => void;
   onSelectApp: () => void;
   onUpiApp: (app: UpiAppCode) => void;
   onCancelUpi: () => void;
@@ -54,7 +110,7 @@ type Props = {
 
 export default function PickupPayment({
   items, total, busy, canPay, error, notice, onBack, onContinue,
-  upiState, openingUpi, onSelectApp, onUpiApp, onCancelUpi,
+  upiState, openingUpi, onEditContact, onSelectApp, onUpiApp, onCancelUpi,
 }: Props) {
   const [app, setApp] = useState<UpiAppCode | null>(null);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -108,6 +164,10 @@ export default function PickupPayment({
       </section>
       {statusMessage}
     </div> : <div className="space-y-5">
+      <button type="button" disabled={busy} onClick={onEditContact}
+        className="min-h-11 text-sm font-semibold text-[var(--guest-link)] underline underline-offset-4 disabled:opacity-50">
+        Edit contact details
+      </button>
       {statusMessage}
       <section aria-labelledby="upi-options-heading">
         <h3 ref={sectionHeading} tabIndex={-1} id="upi-options-heading" className="mb-2.5 flex items-center gap-2 text-sm font-bold sm:text-base">
