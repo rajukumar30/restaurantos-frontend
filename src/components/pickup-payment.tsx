@@ -14,6 +14,8 @@ export const pickupPaymentNames = {
   netbanking: "Net banking",
 } as const;
 
+export type UpiState = "idle" | "preparing" | "ready" | "unavailable" | "fallback" | "test";
+
 type PaymentProps = {
   items: { id: string; name: string; quantity: number; total: number }[];
   total: number | null;
@@ -24,7 +26,7 @@ type PaymentProps = {
   error: string;
   onBack: () => void;
   onContinue: () => void;
-  upiState: "idle" | "preparing" | "ready" | "unavailable";
+  upiState: UpiState;
   openingUpi: boolean;
   onUpiApp: () => void;
   onCancelUpi: () => void;
@@ -49,6 +51,7 @@ export default function PickupPayment({
   onCancelUpi,
 }: PaymentProps) {
   const blocked = busy || !canPay;
+  const useRazorpay = upiState === "test" || upiState === "fallback" || upiState === "unavailable";
   const details =
     method === "upi" ? (
       <>
@@ -65,9 +68,13 @@ export default function PickupPayment({
               Cancel payment attempt
             </button>
           </div>
-        ) : upiState === "unavailable" ? (
+        ) : useRazorpay ? (
           <p role="status" className="text-sm text-[var(--guest-muted)]">
-            This browser couldn’t open the UPI app chooser.
+            {upiState === "test"
+              ? "Razorpay Test Mode. If asked for a UPI ID, use success@razorpay."
+              : upiState === "fallback"
+                ? "The UPI app payment didn’t complete. Continue in Razorpay for this order."
+                : "This browser couldn’t open the UPI app chooser."}
           </p>
         ) : (
           <button
@@ -88,9 +95,12 @@ export default function PickupPayment({
           type="button"
           disabled={blocked}
           onClick={onContinue}
-          className="mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--guest-link)] disabled:opacity-50"
+          className={useRazorpay ? action + " mt-3" : "mt-1 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--guest-link)] disabled:opacity-50"}
         >
-          <QrCode size={17} aria-hidden /> More UPI options in Razorpay
+          <QrCode size={17} aria-hidden />
+          {useRazorpay
+            ? busy ? "Opening Razorpay…" : upiState === "test" ? "Continue in Razorpay Test Mode" : "Continue with UPI in Razorpay"
+            : "More UPI options in Razorpay"}
         </button>
       </>
     ) : (
