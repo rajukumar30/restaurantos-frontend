@@ -44,47 +44,65 @@ export function GuestPaymentMethods<T extends Method>({
   selected,
   onSelect,
   disabled,
+  selectedContent,
 }: {
   options: readonly T[];
   selected: T;
   onSelect: (method: T) => void;
   disabled?: boolean;
+  selectedContent?: ReactNode;
 }) {
   const field = useId();
   return (
-    <fieldset disabled={disabled}>
+    <fieldset>
       <legend className="mb-3 text-lg font-extrabold">Choose how to pay</legend>
       <div className="grid gap-2">
         {options.map((id) => {
           const { name, tip, icon: Icon } = guestPaymentMethods[id];
+          const expanded = id === selected && selectedContent != null;
           return (
-            <label
+            <div
               key={id}
               className={
-                "grid min-h-[70px] cursor-pointer grid-cols-[2.5rem_1fr_auto] items-center gap-3 rounded-xl border px-3 py-3 " +
-                (id === selected
-                  ? "border-[var(--guest-accent)] bg-[var(--guest-tint)]"
-                  : "bg-[var(--guest-surface)]")
+                "overflow-hidden rounded-xl border bg-[var(--guest-surface)] " +
+                (id === selected ? "border-[var(--guest-accent)]" : "")
               }
             >
-              <span className="grid size-10 place-items-center rounded-lg bg-[var(--guest-soft)] text-[var(--guest-link)]">
-                <Icon size={19} aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold">{name}</span>
-                <span className="mt-1 block text-xs leading-4 text-[var(--guest-muted)]">
-                  {tip}
+              <label
+                className={
+                  "grid min-h-[70px] cursor-pointer grid-cols-[2.5rem_1fr_auto] items-center gap-3 px-3 py-3 " +
+                  (id === selected ? "bg-[var(--guest-tint)]" : "")
+                }
+              >
+                <span className="grid size-10 place-items-center rounded-lg bg-[var(--guest-soft)] text-[var(--guest-link)]">
+                  <Icon size={19} aria-hidden />
                 </span>
-              </span>
-              <input
-                type="radio"
-                name={field}
-                value={id}
-                checked={selected === id}
-                onChange={() => onSelect(id)}
-                className="size-[17px] accent-[var(--guest-accent)]"
-              />
-            </label>
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold">{name}</span>
+                  <span className="mt-1 block text-xs leading-4 text-[var(--guest-muted)]">
+                    {tip}
+                  </span>
+                </span>
+                <input
+                  type="radio"
+                  name={field}
+                  value={id}
+                  checked={selected === id}
+                  disabled={disabled}
+                  onChange={() => onSelect(id)}
+                  aria-controls={expanded ? field + "-details" : undefined}
+                  className="size-[17px] accent-[var(--guest-accent)]"
+                />
+              </label>
+              {expanded && (
+                <div
+                  id={field + "-details"}
+                  className="border-t border-[var(--guest-border)] p-3 sm:p-4"
+                >
+                  {selectedContent}
+                </div>
+              )}
+            </div>
           );
         })}
       </div>

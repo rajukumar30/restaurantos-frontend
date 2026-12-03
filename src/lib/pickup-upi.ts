@@ -1,23 +1,6 @@
-const upiAppNames = {
-  gpay: "Google Pay", phonepe: "PhonePe", paytm: "Paytm", bhim: "BHIM", cred: "CRED UPI",
-  mobikwik: "MobiKwik", super_money: "super.money", navi: "Navi", moneyview: "Moneyview",
-  icici: "iMobile Pay", payzapp: "PayZapp", popclubapp: "POP UPI", any: "Other UPI apps",
-} as const;
-
-export type UpiAppCode = keyof typeof upiAppNames;
-export type UpiApp = {code: UpiAppCode; name: string};
-
-export function supportedUpiApps(response: unknown): UpiApp[] {
-  if (!Array.isArray(response)) return [];
-  const reported = new Set(response.filter((code): code is string => typeof code === "string"));
-  return (Object.keys(upiAppNames) as UpiAppCode[])
-    .filter(code => reported.has(code))
-    .map(code => ({code, name: upiAppNames[code]}));
-}
-
 export type CustomUpiCheckout = {
   getSupportedUpiIntentApps(): Promise<unknown>;
-  createPayment(data: {order_id: string; amount: number; currency: "INR"; method: "upi"}, options: {app: UpiAppCode}): void;
+  createPayment(data: {order_id: string; amount: number; currency: "INR"; method: "upi"}, options: {app: "any"}): void;
   on(event: "payment.success" | "payment.error" | "payment.failed" | "payment.cancel", callback: (result?: {razorpay_payment_id?: string}) => void): void;
   emit(event: "payment.cancel"): void;
 };
@@ -66,14 +49,14 @@ export function razorpayLoader<Constructor>(scriptName: "checkout.js" | "razorpa
   };
 }
 
-export async function findUpiApps(checkout: CustomUpiCheckout): Promise<UpiApp[]> {
+export async function supportsUpiChooser(checkout: CustomUpiCheckout): Promise<boolean> {
   let timeout: number | undefined;
   try {
     const response = await Promise.race([
       checkout.getSupportedUpiIntentApps(),
       new Promise<null>(resolve => { timeout = window.setTimeout(() => resolve(null), 8000); }),
     ]);
-    return supportedUpiApps(response);
+    return Array.isArray(response) && response.includes("any");
   } finally {
     window.clearTimeout(timeout);
   }

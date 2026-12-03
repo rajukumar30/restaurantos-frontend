@@ -14,7 +14,7 @@ import {readGuestDraft} from "@/lib/guest-cart-draft";
 import {guestViewFromUrl, type GuestView} from "@/lib/guest-routes";
 import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
 import {PickupError, pickupMoney, pickupRequest, pickupStatus, type PickupOrder} from "@/lib/pickup";
-import {findUpiApps, razorpayLoader, type CustomUpiCheckout, type UpiApp, type UpiAppCode} from "@/lib/pickup-upi";
+import {razorpayLoader, supportsUpiChooser, type CustomUpiCheckout} from "@/lib/pickup-upi";
 
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
 type Choice = {itemId: string; quantity: number};
@@ -36,6 +36,7 @@ const primary = "rounded-xl bg-[var(--guest-accent)] px-5 py-3 font-bold text-[v
 
 const loadCheckout = razorpayLoader<new (options: RazorpayOptions) => {open(): void}>("checkout.js");
 const loadCustomCheckout = razorpayLoader<new (options: {key: string}) => CustomUpiCheckout>("razorpay.js");
+type PreparedUpi = {checkout: Checkout; token: string; create: Awaited<ReturnType<typeof loadCustomCheckout>>};
 
 export default function PickupPage() {
   const {branch} = useParams<{branch: string}>();
@@ -68,9 +69,9 @@ function PickupGuest({branch}: {branch: string}) {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [showCart, setShowCart] = useState(false);
   const [dishId, setDishId] = useState<string | null>(null);
-  const [upiApps, setUpiApps] = useState<UpiApp[] | null>(null);
-  const [launchingApp, setLaunchingApp] = useState("");
-  const upiCheckout = useRef<{checkout: Checkout; token: string; create: Awaited<ReturnType<typeof loadCustomCheckout>>} | null>(null);
+  const [upiState, setUpiState] = useState<"idle" | "preparing" | "ready" | "unavailable">("idle");
+  const [openingUpi, setOpeningUpi] = useState(false);
+  const upiCheckout = useRef<PreparedUpi | null>(null);
   const upiAttempt = useRef<CustomUpiCheckout | null>(null);
   const lock = useRef(false);
   const paymentReturn = useRef(false);
@@ -149,7 +150,7 @@ function PickupGuest({branch}: {branch: string}) {
             setAwaitingConfirmation(false);
             if (upiAttempt.current) {
               upiAttempt.current = null;
-              setLaunchingApp("");
+              setOpeningUpi(false);
               lock.current = false;
               setBusy(false);
             }
@@ -269,7 +270,7 @@ function PickupGuest({branch}: {branch: string}) {
     }
   }
 
-  async function pay(useStandardUpi = false) {
+  async function pay() {
     if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu) return;
     lock.current = true;
     setBusy(true);
@@ -278,20 +279,6 @@ function PickupGuest({branch}: {branch: string}) {
       const prepared = await preparePayment();
       if (!prepared) { releasePayment(); return; }
       const {checkout, token} = prepared;
-      if (paymentMethod === "upi" && !useStandardUpi) {
-        upiCheckout.current = null;
-        try {
-          const create = await loadCustomCheckout();
-          const supported = await findUpiApps(new create({key: checkout.keyId}));
-          upiCheckout.current = {checkout, token, create};
-          setUpiApps(supported);
-        } catch {
-          setUpiApps([]);
-        } finally {
-          releasePayment();
-        }
-        return;
-      }
       const Razorpay = await loadCheckout();
       paymentReturn.current = false;
       new Razorpay({
@@ -315,39 +302,70 @@ function PickupGuest({branch}: {branch: string}) {
     }
   }
 
-  function launchUpi(code: UpiAppCode) {
-    const prepared = upiCheckout.current;
-    const app = upiApps?.find(option => option.code === code);
-    if (!prepared || !app || prepared.token !== token || lock.current || awaitingConfirmation || tracking?.paidAt) return;
-    const {checkout, token: attemptToken, create} = prepared;
+  async function chooseUpiApp() {
+    if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu) return;
+    const existing = upiCheckout.current;
+    if (existing && existing.token === sessionToken.current) {
+      launchUpi(existing);
+      return;
+    }
     lock.current = true;
     setBusy(true);
     setError("");
-    setLaunchingApp(code === "any" ? "your UPI app" : app.name);
+    setUpiState("preparing");
+    let ready: PreparedUpi | null = null;
+    try {
+      const create = await loadCustomCheckout();
+      const prepared = await preparePayment();
+      if (!prepared) {
+        setUpiState("idle");
+        return;
+      }
+      if (await supportsUpiChooser(new create({key: prepared.checkout.keyId}))) {
+        ready = {...prepared, create};
+        upiCheckout.current = ready;
+        setUpiState("ready");
+      } else setUpiState("unavailable");
+    } catch (e) {
+      setUpiState("idle");
+      setError(e instanceof Error ? e.message : "Could not prepare UPI payment.");
+    } finally {
+      releasePayment();
+    }
+    // Ask for a fresh tap when the browser has already expired the original tap.
+    if (ready && navigator.userActivation?.isActive) launchUpi(ready);
+  }
+
+  function launchUpi({checkout, token: attemptToken, create}: PreparedUpi) {
+    if (sessionToken.current !== attemptToken || lock.current || awaitingConfirmation || tracking?.paidAt) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    setOpeningUpi(true);
     try {
       const attempt = new create({key: checkout.keyId});
       upiAttempt.current = attempt;
       const fail = (message: string) => {
         if (upiAttempt.current !== attempt) return;
         upiAttempt.current = null;
-        setLaunchingApp("");
+        setOpeningUpi(false);
         setError(message);
         releasePayment();
       };
       attempt.on("payment.success", result => {
         if (upiAttempt.current !== attempt) return;
         upiAttempt.current = null;
-        setLaunchingApp("");
+        setOpeningUpi(false);
         verifyPayment(attemptToken, result?.razorpay_payment_id);
       });
-      attempt.on("payment.error", () => fail("UPI payment did not complete. Try another app or use more UPI options."));
-      attempt.on("payment.failed", () => fail("UPI payment did not complete. Try another app or use more UPI options."));
+      attempt.on("payment.error", () => fail("UPI payment did not complete. Try the app chooser again or use more UPI options."));
+      attempt.on("payment.failed", () => fail("UPI payment did not complete. Try the app chooser again or use more UPI options."));
       attempt.on("payment.cancel", () => fail("Payment attempt cancelled. You can try again."));
       // Launch directly from the app button's click so the browser permits switching apps.
-      attempt.createPayment({order_id: checkout.gatewayOrderId, amount: checkout.amountPaise, currency: "INR", method: "upi"}, {app: code});
+      attempt.createPayment({order_id: checkout.gatewayOrderId, amount: checkout.amountPaise, currency: "INR", method: "upi"}, {app: "any"});
     } catch {
       upiAttempt.current = null;
-      setLaunchingApp("");
+      setOpeningUpi(false);
       setError("Could not open your UPI app. Try more UPI options.");
       releasePayment();
     }
@@ -365,8 +383,8 @@ function PickupGuest({branch}: {branch: string}) {
     setError("");
     setAwaitingConfirmation(false);
     setCheckoutTotal(null);
-    setUpiApps(null);
-    setLaunchingApp("");
+    setUpiState("idle");
+    setOpeningUpi(false);
     upiCheckout.current = null;
     upiAttempt.current = null;
     setCart({});
@@ -416,17 +434,17 @@ function PickupGuest({branch}: {branch: string}) {
       </>}
       {initialized && view === "payment" && <PickupPayment items={paymentItems}
         total={tracking?.amountPaise ?? checkoutTotal ?? (count > 0 ? total : null)}
-        method={paymentMethod} onMethod={setPaymentMethod} busy={busy}
+        method={paymentMethod} onMethod={method => {setPaymentMethod(method); setError("");}} busy={busy}
         canPay={!!menu && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
         error={error || menuError} onBack={() => {
           navigate(session ? "orders" : "menu");
           if (!session && count > 0) setShowCart(true);
-        }} onContinue={() => void pay()} upiApps={upiApps} launchingApp={launchingApp}
-        onUpiApp={launchUpi} onUpiFallback={() => void pay(true)} onCancelUpi={() => {
+        }} onContinue={() => void pay()} upiState={upiState} openingUpi={openingUpi}
+        onUpiApp={() => void chooseUpiApp()} onCancelUpi={() => {
           const attempt = upiAttempt.current;
           upiAttempt.current = null;
           try { attempt?.emit("payment.cancel"); } finally {
-            setLaunchingApp("");
+            setOpeningUpi(false);
             releasePayment();
           }
         }}/> }
