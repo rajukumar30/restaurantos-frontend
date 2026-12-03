@@ -2,6 +2,7 @@
 
 import {ArrowUpRight, Check, CircleAlert, Copy, CreditCard, Download, Monitor, Pause, Play, QrCode, Store} from "lucide-react";
 import QRCode from "qrcode";
+import Link from "next/link";
 import {useEffect, useState} from "react";
 import OrviloSelect from "@/components/ui/orvilo-select";
 import {pickupRequest, type PickupBranch} from "@/lib/pickup";
@@ -107,6 +108,7 @@ export default function OwnerPickup() {
       <div>
         <h1 id="self-service-heading" className="text-3xl font-black tracking-tight sm:text-4xl">Self-service setup</h1>
         <p className="mt-2 max-w-lg text-sm leading-6 text-[#56625a]">Set up QR ordering for guests and a pickup screen for the counter.</p>
+        <Link className={primary + " mt-4"} href={branch ? "/owner/pickup/orders?branch=" + encodeURIComponent(branch) : "/owner/pickup/orders"}>View pickup orders <ArrowUpRight size={16} aria-hidden/></Link>
       </div>
       {branches.length > 0 && <div className="mt-4 min-w-0 sm:mt-0 sm:w-64 sm:shrink-0">
         <label htmlFor="pickup-branch" className="mb-1.5 flex items-center gap-1.5 text-sm font-bold">
