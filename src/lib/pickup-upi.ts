@@ -1,6 +1,8 @@
+export type UpiAppCode = "gpay" | "phonepe" | "paytm" | "navi" | "cred" | "bhim" | "any";
+
 export type CustomUpiCheckout = {
   getSupportedUpiIntentApps(): Promise<unknown>;
-  createPayment(data: {order_id: string; amount: number; currency: "INR"; method: "upi"}, options: {app: "any"}): void;
+  createPayment(data: {order_id: string; amount: number; currency: "INR"; method: "upi"}, options: {app: UpiAppCode}): void;
   on(event: "payment.success" | "payment.error" | "payment.failed" | "payment.cancel", callback: (result?: {razorpay_payment_id?: string}) => void): void;
   emit(event: "payment.cancel"): void;
 };
@@ -49,14 +51,14 @@ export function razorpayLoader<Constructor>(scriptName: "checkout.js" | "razorpa
   };
 }
 
-export async function supportsUpiChooser(checkout: CustomUpiCheckout): Promise<boolean> {
+export async function supportedUpiApps(checkout: CustomUpiCheckout): Promise<readonly unknown[]> {
   let timeout: number | undefined;
   try {
     const response = await Promise.race([
       checkout.getSupportedUpiIntentApps(),
       new Promise<null>(resolve => { timeout = window.setTimeout(() => resolve(null), 8000); }),
     ]);
-    return Array.isArray(response) && response.includes("any");
+    return Array.isArray(response) ? response : [];
   } finally {
     window.clearTimeout(timeout);
   }
