@@ -27,13 +27,13 @@ export function PublicShell({children, path}: {children: ReactNode; path?: strin
       <a className="marketing-skip" href="#public-content">Skip to content</a>
       <PublicNavigation brand={<PublicBrand/>} path={path??"/"} links={links}/>
       <div id="public-content" tabIndex={-1}>{children}</div>
-      <footer className="marketing-footer">
+      <footer className="marketing-footer motion-public-footer">
         <div className="marketing-wrap">
           <div className="marketing-footer-row">
             <div><PublicBrand /><p>One connected workspace for restaurant teams.</p><Link className="marketing-text-link" href="/join">Request early access <ArrowRight size={16}/></Link></div>
             <nav aria-label="Footer navigation"><div><strong>Product</strong>{links.slice(0,3).map(([href,label])=><Link href={href} key={href}>{label}</Link>)}<Link href="/explore">Product tour</Link></div><div><strong>Company</strong><Link href="/about">About Orvilo</Link><Link href="/security">Security</Link><Link href="/faq">FAQ</Link></div><div><strong>Get started</strong><Link href="/pricing">Pricing</Link><Link href="/join">Early access</Link><Link href="/login">Sign in</Link></div></nav>
           </div>
-          <p className="marketing-copyright">© {new Date().getFullYear()} Orvilo</p>
+          <div className="motion-footer-brand" aria-hidden="true">Orvilo<span>.</span></div><p className="marketing-copyright">© {new Date().getFullYear()} Orvilo <Link href="#public-content" className="motion-back-top">Back to top ↑</Link></p>
         </div>
       </footer>
     </div>

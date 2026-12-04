@@ -25,7 +25,7 @@ const secondRound = {name: "Dal tadka", price: 180};
 
 function Panel({role}:{role:Role}) {
   if(role==="Guest" || role==="Owner" || role==="Kitchen") {
-    return <Image className="panel-image" src={'/marketing/'+role.toLowerCase()+'-view.webp'} width={role==="Guest"?360:1200} height={role==="Guest"?470:820} alt={role+" workspace with example restaurant data"}/>;
+    return <Image className="panel-image" src={'/marketing/'+role.toLowerCase()+'-view.webp'} width={role==="Guest"?360:1200} height={role==="Guest"?470:820} sizes={role==="Guest"?"310px":"(max-width: 900px) 92vw, 800px"} alt={role+" workspace with example restaurant data"}/>;
   }
   return <div className="panel-sample"><small>Orvilo · {role}</small>
     {role==="Cashier" && <><h3>Table 04 · Bill</h3><p>Paneer tikka <b>₹260</b></p><p>Dal tadka <b>₹180</b></p><p>Total due <strong>₹440</strong></p></>}
@@ -81,9 +81,10 @@ export function ServiceTour() {
 
 export function PublicShowcase(){
   const [role,setRole]=useState<Role>("Owner");
+  const displayRoles:Role[]=["Owner","Manager","Kitchen","Waiter","Cashier","Guest"];
   return <section className="team-band"><div className="marketing-wrap"><p className="marketing-label">03 / The connected team</p><h2>A workspace for every role.</h2><p className="marketing-lede mt-3">Explore illustrative views of the people who keep a restaurant moving.</p>
-    <div className="role-picker" role="group" aria-label="Restaurant roles">{roles.map(name=><button key={name} aria-pressed={name===role} onClick={()=>setRole(name)}>{name}</button>)}</div>
-    <div className="team-feature"><div><h3>{role}</h3><p>{panels[role]}</p><Link href="/explore">Explore all panels →</Link></div><div className="team-screen"><Panel role={role}/><p className="marketing-caption">Illustrative product view</p></div></div></div></section>;
+    <div className="role-picker" role="group" aria-label="Restaurant roles">{displayRoles.map(name=><button key={name} type="button" aria-pressed={name===role} onClick={()=>setRole(name)}>{name}</button>)}</div>
+    <div className="team-feature"><div><h3>{role}</h3><p>{panels[role]}</p><Link href="/explore">Explore all panels →</Link></div><div className="team-screen" data-role={role} key={role} aria-label={role+" workspace preview"}><Panel key={role} role={role}/><p className="marketing-caption">Illustrative {role.toLowerCase()} workspace · example data</p></div></div></div></section>;
 }
 export function PanelGallery(){
   return <div className="gallery">{roles.map(role=><section key={role}><h2>{role}</h2><p>{panels[role]}</p><Panel role={role}/></section>)}</div>;

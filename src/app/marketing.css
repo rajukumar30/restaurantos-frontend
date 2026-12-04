@@ -264,3 +264,19 @@ body:has(.public-nav-dialog[open]){overflow:hidden}
  .marketing .public-menu-account .public-menu-link{font-size:15px;letter-spacing:0}
 }
 @media(prefers-reduced-motion:no-preference){.marketing .public-nav-dialog[open]{animation:orv-menu-in .24s ease-out both}@keyframes orv-menu-in{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
+
+/* Shared editorial finish for public routes only. Forms and application styling remain unchanged. */
+.marketing .motion-public-footer{background:#14281e;color:#e6f1e3;padding-top:clamp(35px,6vw,65px)}
+.marketing .motion-public-footer .marketing-footer-row{border-bottom:1px solid #49634e;padding-bottom:26px}
+.marketing .motion-public-footer .marketing-brand{color:#fff}
+.marketing .motion-public-footer .marketing-brand>span:first-child{background:#d2edaa;color:#14281e}
+.marketing .motion-public-footer nav strong,.marketing .motion-public-footer .marketing-text-link{color:#d2edaa}
+.marketing .motion-public-footer .marketing-footer-row p,.marketing .motion-public-footer .marketing-copyright{color:#c1d3c1}
+.marketing .motion-footer-brand{font-weight:850;font-size:clamp(72px,20vw,275px);line-height:.88;letter-spacing:-.09em;color:#d2edaa;padding:clamp(25px,5vw,60px) 0 12px;white-space:nowrap;text-align:left;overflow:hidden}
+.marketing .motion-footer-brand>span{color:#e98260}
+.marketing .motion-public-footer .marketing-copyright{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;border-color:#49634e}
+.motion-back-top{color:#d2edaa;font-weight:650}
+.marketing .marketing-cta{background:#234c35;border-radius:14px}
+.marketing .marketing-cta .marketing-button-warm{background:#d2edaa;color:#14281e}
+.marketing .marketing-cta .marketing-button-warm:hover{background:#e6f4cf}
+@media(max-width:480px){.marketing .motion-footer-brand{font-size:clamp(70px,22vw,120px)}.marketing .motion-public-footer .marketing-copyright{font-size:11px}}
