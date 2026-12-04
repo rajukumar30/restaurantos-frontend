@@ -46,7 +46,11 @@ export function ProductReel(){
    const rect=root.getBoundingClientRect();
    const distance=space.offsetHeight;
    if(distance<=0)return;
-   setIndex(journeyStageAt(stickyTop.current-rect.top,distance,stages.length));
+   const offset=stickyTop.current-rect.top;
+   const next=journeyStageAt(offset,distance,stages.length);
+   const progress=Math.max(0,Math.min(1,offset/distance*stages.length-next));
+   root.style.setProperty("--journey-stage-progress",String(progress));
+   setIndex(next);
   }
   function onScroll(){if(enabled.current&&!frame)frame=window.requestAnimationFrame(update);}
   function measure(){
@@ -89,7 +93,7 @@ export function ProductReel(){
   <div className="motion-journey-pin" ref={panel}>
   <div className="motion-journey-tabs" role="group" aria-label="Dining visit stages">{stages.map(({title,Icon:Symbol},i)=><button type="button" key={title} aria-pressed={index===i} onClick={()=>chooseStage(i)}><span className="motion-node"><Symbol size={22}/></span><span><small>0{i+1}</small>{title}</span></button>)}</div>
   <div className="motion-journey-track" aria-hidden="true"><span style={{width:(index/3)*100+"%"}}/><i style={{left:(index/3)*100+"%"}}/></div>
-  <div className="motion-journey-content"><div className="motion-journey-copy"><p className="motion-overline">0{index+1} / 04 · TABLE 04</p><h3>{active.title}</h3><p>{active.detail}</p><div className="motion-current-status"><Icon size={18}/>{active.status}</div><p className="motion-scroll-hint">{scrollEnabled?<><ArrowDown size={16} aria-hidden="true"/> {index===stages.length-1?"Scroll to continue":"Scroll to "+stages[index+1].title.toLowerCase()}</>:<>Choose a stage above to explore</>}</p></div>
+  <div className="motion-journey-content"><div className="motion-journey-copy"><p className="motion-overline">0{index+1} / 04 · TABLE 04</p><h3>{active.title}</h3><p>{active.detail}</p><div className="motion-current-status"><Icon size={18}/>{active.status}</div><p className="motion-scroll-hint">{scrollEnabled?<><ArrowDown size={16} aria-hidden="true"/> {index===stages.length-1?"Scroll to continue":"Keep scrolling to "+stages[index+1].title.toLowerCase()}</>:<>Choose a stage above to explore</>}</p><div className="motion-journey-scroll-meter" aria-hidden="true"><span/></div></div>
   <div className={"motion-stage motion-stage-"+index} aria-label={"Illustrative "+active.title+" view"} key={index}>
    {index===0?<div className="motion-stage-order"><DemoPhone ordered/><div className="motion-stage-notice"><Check size={18}/> Order #204 received</div></div>:index===1?<div className="motion-demo-board"><div className="motion-board-title"><ChefHat size={23}/><b>Kitchen display</b><span>Example ticket</span></div><div className="motion-board-ticket"><div><strong>#204</strong><span>Table 04</span></div><p>1 × Paneer tikka <b>₹260</b></p><p>1 × Dal tadka <b>₹180</b></p><div className="motion-board-progress"><span/><span/><span className="pending"/></div><small><Clock3 size={14}/> Preparing</small></div></div>:index===2?<div className="motion-demo-board"><div className="motion-board-title"><HandPlatter size={23}/><b>Floor service</b><span>Ready</span></div><div className="motion-floor-map">{["03","04","05","06"].map(n=><div key={n} className={n==="04"?"ready-table":""}><UtensilsCrossed size={24}/><b>Table {n}</b><small>{n==="04"?"Ready to serve":n==="03"?"Available":"In service"}</small></div>)}</div><div className="motion-served-strip"><Check size={17}/> Order #204 · Table 04 ready</div></div>:<div className="motion-demo-board"><div className="motion-board-title"><ReceiptText size={23}/><b>Table 04 · Bill</b></div><div className="motion-board-ticket"><p>Paneer tikka <b>₹260</b></p><p>Dal tadka <b>₹180</b></p><p className="motion-total">Amount due <b>₹440</b></p><div className="motion-served-strip">Confirm payment after receipt</div></div></div>}
   </div></div><p className="motion-demo-caption">Interactive example, not a live restaurant transaction.</p>

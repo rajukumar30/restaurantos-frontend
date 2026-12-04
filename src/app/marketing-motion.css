@@ -41,7 +41,7 @@
 .motion-journey-demo .motion-demo-caption{margin-top:7px}
 @media(prefers-reduced-motion:no-preference){
  .motion-journey-demo[data-scroll=true] .motion-journey-pin{position:sticky;top:var(--journey-sticky-top);z-index:2}
- .motion-journey-demo[data-scroll=true] .motion-journey-runway{display:block;height:clamp(440px,60svh,620px);pointer-events:none}
+ .motion-journey-demo[data-scroll=true] .motion-journey-runway{display:block;height:400vh;height:400svh;pointer-events:none}
  .motion-journey-demo .motion-stage{animation:motion-stage-in .42s ease-out both}
 }
 @media(max-width:900px){
@@ -81,8 +81,7 @@
 }
 @media(max-width:360px){.motion-journey-demo .motion-journey-tabs button{font-size:10px}.motion-journey-demo .motion-stage-notice{left:24%}}
 
-/* Moderate scroll travel: give each stage more reading time while keeping
-   the bounded runway well below the original viewport-and-a-half spacer. */
+/* Full-screen pacing: each of the four stages has one viewport of scroll travel. */
 .motion-journey-section{padding-bottom:clamp(22px,3vw,38px)}
 .motion-journey-demo .motion-scroll-hint{min-height:20px}
 @media(max-width:900px){
@@ -90,9 +89,7 @@
  .motion-journey-demo .motion-stage{height:clamp(250px,34svh,310px)}
  .motion-journey-demo .motion-stage-order .motion-phone{width:clamp(145px,20svh,177px)}
  .motion-journey-demo .motion-stage-notice{max-width:100%;white-space:normal}
- @media(prefers-reduced-motion:no-preference){
-  .motion-journey-demo[data-scroll=true] .motion-journey-runway{height:clamp(320px,44svh,440px)}
- }
+
 }
 @media(max-width:900px) and (min-height:780px){
  .motion-journey-demo .motion-demo-board{padding:16px}
@@ -101,4 +98,26 @@
  .motion-journey-demo .motion-board-ticket p{padding:9px 0}
  .motion-journey-demo .motion-floor-map{gap:8px;margin-top:12px}
  .motion-journey-demo .motion-floor-map>div{padding:10px 5px}
+}
+
+/* Fill the pinned viewport rather than showing the scroll runway as empty space.
+   The natural-height layout is retained for reduced motion and short screens. */
+.motion-journey-scroll-meter{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .motion-journey-demo[data-scroll=true] .motion-journey-pin{
+  display:flex;flex-direction:column;min-height:calc(100vh - var(--journey-sticky-top) - 24px);
+  min-height:calc(100svh - var(--journey-sticky-top) - 24px);
+ }
+ .motion-journey-demo[data-scroll=true] .motion-journey-content{flex:1;align-items:stretch}
+ .motion-journey-demo[data-scroll=true] .motion-journey-copy{align-self:center}
+ .motion-journey-demo[data-scroll=true] .motion-stage{height:auto;min-height:360px;align-self:stretch}
+ .motion-journey-demo[data-scroll=true] .motion-journey-scroll-meter{display:block;width:min(100%,160px);height:3px;background:#d5e2ce;border-radius:4px;overflow:hidden;margin:8px 0 0}
+ .motion-journey-scroll-meter>span{display:block;width:100%;height:100%;background:#396d48;transform-origin:left;transform:scaleX(var(--journey-stage-progress,0))}
+ @media(max-width:900px){
+  .motion-journey-demo[data-scroll=true] .motion-journey-content{grid-template-rows:auto minmax(250px,1fr)}
+  .motion-journey-demo[data-scroll=true] .motion-stage{min-height:250px}
+  .motion-journey-demo[data-scroll=true] .motion-journey-copy{align-self:start}
+  .motion-journey-demo[data-scroll=true] .motion-stage-order .motion-phone{width:clamp(145px,24svh,205px)}
+  .motion-journey-demo[data-scroll=true] .motion-stage-notice{left:25%}
+ }
 }
