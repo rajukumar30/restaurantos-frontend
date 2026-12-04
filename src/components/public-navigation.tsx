@@ -43,7 +43,7 @@ export function PublicNavigation({brand,path,links}:{brand:ReactNode;path:string
   </div>
   <dialog ref={dialog} id="public-nav-dialog" className="public-nav-dialog" aria-labelledby="public-nav-title" onClose={()=>setOpen(false)} onClick={e=>{if(e.target===e.currentTarget)close();}}>
    <div className="public-nav-dialog-body">
-    <div className="public-menu-heading"><div><p id="public-nav-title">Explore Orvilo</p><span>You’re on <strong>{currentLabel}</strong></span></div><button type="button" onClick={close} className="public-menu-close" aria-label="Close navigation"><X size={21}/></button></div>
+    <div className="public-menu-heading"><div><p id="public-nav-title">Orvilo<span className="public-menu-dot" aria-hidden="true">.</span></p><span>You’re on <strong>{currentLabel}</strong></span></div><button type="button" onClick={close} className="public-menu-close" aria-label="Close navigation"><X size={21}/></button></div>
     <nav aria-label="Site menu" className="public-menu-groups">
      <div className="public-menu-group"><p>Product</p>{[...primary.slice(0,2),tour,...primary.slice(2)].map(item=>pageLink(item,true))}</div>
      <div className="public-menu-group"><p>Company & support</p>{secondary.filter(([href])=>href!=="/explore").map(item=>pageLink(item,true))}</div>

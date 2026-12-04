@@ -240,3 +240,27 @@ body:has(.public-nav-dialog[open]){overflow:hidden}
 @media(max-width:1100px){.marketing .public-nav-header .marketing-header-inner{min-height:60px;padding:6px 8px 6px 12px;gap:8px}.marketing .public-nav-header .public-desktop-links,.marketing .public-nav-actions .public-signin{display:none}.marketing .public-nav-actions{margin-left:auto;gap:6px}.public-mobile-trigger{display:grid;place-items:center;width:44px;height:44px;border-radius:9px;background:#f0f4f0;color:var(--m-ink)}.marketing .public-nav-dialog{left:14px;right:14px;top:84px;width:auto;max-width:540px;margin-inline:auto}}
 @media(max-width:480px){.marketing .public-nav-header .marketing-header-inner{padding:6px 7px 6px 10px}.marketing .public-nav-header .marketing-brand{font-size:23px}.marketing .public-nav-header .marketing-brand>span:first-child{width:29px;height:29px}.marketing .public-nav-header .public-join{font-size:12px;min-height:44px;padding-inline:10px;gap:5px}.public-nav-dialog-body{padding:14px}.marketing .public-menu-groups{grid-template-columns:1fr;gap:10px}.public-menu-group{gap:1px}.public-menu-group+ .public-menu-group{border-top:1px solid var(--m-line);padding-top:8px}.public-menu-account{grid-template-columns:1fr 1fr}.marketing .public-menu-groups .public-menu-link{min-height:44px;padding-block:8px}.marketing .public-nav-dialog{top:80px;max-height:calc(100dvh - 94px)}}
 @media(max-width:340px){.marketing .public-join svg{display:none}.marketing .public-nav-header .marketing-brand{font-size:21px}.marketing .public-nav-header .public-join{padding-inline:8px}}
+
+/* Public-only cinematic navigation, shared across marketing routes. */
+.marketing .public-nav-header{border-radius:12px;box-shadow:0 8px 24px #14271a12}
+.marketing .public-nav-dialog{background:#d2edaa;color:#152b1d;border-color:#b3d59a}
+.marketing .public-nav-dialog .public-menu-heading{border-color:#173c2a33}
+.marketing .public-nav-dialog .public-menu-heading p{font-size:27px;letter-spacing:-.055em}
+.public-menu-dot{color:#b44a2f}.marketing .public-menu-heading div>span,.marketing .public-menu-group>p{color:#32583b}
+.marketing .public-menu-close{background:#173c2a;color:white}
+.marketing .public-menu-groups .public-menu-link{color:#152b1d;font-weight:750}
+.marketing .public-menu-groups .public-menu-link:hover{background:#bedea0}
+.marketing .public-menu-groups .public-menu-link[aria-current=page]{background:#173c2a;color:white;box-shadow:none}
+.marketing .public-menu-account{border-color:#173c2a33}
+.marketing .public-menu-account .public-menu-link{border-color:#173c2a40}
+.marketing .public-menu-account .public-menu-link[href="/join"]{background:#173c2a;color:white}
+@media(max-width:700px){
+ .marketing .public-nav-dialog{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none}
+ .public-nav-dialog-body{padding:clamp(18px,5vw,30px);padding-top:max(20px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
+ .marketing .public-menu-groups{grid-template-columns:1fr;gap:18px;margin-top:18px}
+ .marketing .public-menu-group{gap:1px}
+ .marketing .public-menu-group+.public-menu-group{border-top:1px solid #173c2a33;padding-top:12px}
+ .marketing .public-menu-groups .public-menu-link{min-height:45px;font-size:clamp(18px,5vw,24px);letter-spacing:-.04em;padding-block:7px}
+ .marketing .public-menu-account .public-menu-link{font-size:15px;letter-spacing:0}
+}
+@media(prefers-reduced-motion:no-preference){.marketing .public-nav-dialog[open]{animation:orv-menu-in .24s ease-out both}@keyframes orv-menu-in{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}

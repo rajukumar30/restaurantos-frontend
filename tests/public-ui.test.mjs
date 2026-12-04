@@ -32,3 +32,5 @@ test("public header keeps branding free of current page labels",()=>{
  assert.ok(!nav.includes("public-nav-location"));
  assert.ok(nav.includes('aria-current={active?"page":undefined}'));
 });
+
+test("cinematic homepage retains real navigation and accessible motion controls",()=>{const home=fs.readFileSync("src/app/page.tsx","utf8"),reel=fs.readFileSync("src/components/public-motion.tsx","utf8"),css=fs.readFileSync("src/app/marketing-motion.css","utf8");assert.ok(home.includes("<ProductReel/>"));assert.ok(home.includes("<ServicePass/>"));assert.ok(home.includes("<PublicShowcase/>"));assert.ok(reel.includes("window.clearInterval(timer)"));assert.ok(reel.includes("prefers-reduced-motion: reduce"));assert.ok(css.includes("prefers-reduced-motion:no-preference"));assert.ok(css.includes("@supports(animation-timeline:view())"));});
