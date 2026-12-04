@@ -1,7 +1,8 @@
 "use client";
 import Image from "next/image";
 import {useEffect,useRef,useState} from "react";
-import {ArrowRight,Check,ChefHat,Pause,Play,QrCode,ReceiptText,HandPlatter,Clock3,ShoppingBag,UtensilsCrossed} from "lucide-react";
+import {journeyStageAt,journeyStageOffset} from "@/lib/marketing-journey";
+import {ArrowRight,Check,ChefHat,ArrowDown,QrCode,ReceiptText,HandPlatter,Clock3,ShoppingBag,UtensilsCrossed} from "lucide-react";
 
 const stages=[
  {title:"Scan & order",detail:"Guests browse the branded menu and send an order from their table.",status:"Order received",Icon:QrCode},
@@ -28,29 +29,70 @@ export function ServicePass(){
 }
 
 export function ProductReel(){
- const [index,setIndex]=useState(0),[playing,setPlaying]=useState(false);
- const stage=useRef<HTMLDivElement>(null);
+ const [index,setIndex]=useState(0),[scrollEnabled,setScrollEnabled]=useState(false);
+ const rail=useRef<HTMLDivElement>(null);
+ const panel=useRef<HTMLDivElement>(null);
+ const runway=useRef<HTMLDivElement>(null);
+ const enabled=useRef(false);
+ const stickyTop=useRef(88);
  useEffect(()=>{
-  if(!playing)return;
+  const root=rail.current,card=panel.current,space=runway.current;
+  if(!root||!card||!space)return;
   const reduced=window.matchMedia("(prefers-reduced-motion: reduce)");
-  const stop=()=>setPlaying(false);
-  if(reduced.matches){stop();return;}
-  const observer=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(entries=>{if(entries.some(e=>!e.isIntersecting))stop();},{threshold:0.15});
-  if(stage.current)observer?.observe(stage.current);
-  const timer=window.setInterval(()=>{if(!document.hidden)setIndex(i=>(i+1)%stages.length);},3400);
-  const visibility=()=>{if(document.hidden)stop();};
-  document.addEventListener("visibilitychange",visibility);
-  reduced.addEventListener("change",stop);
-  return()=>{window.clearInterval(timer);observer?.disconnect();document.removeEventListener("visibilitychange",visibility);reduced.removeEventListener("change",stop);};
- },[playing]);
- function toggle(){if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){setIndex(i=>(i+1)%stages.length);return;}setPlaying(p=>!p);}
+  let frame=0;
+  function update(){
+   frame=0;
+   if(!enabled.current||!root||!space)return;
+   const rect=root.getBoundingClientRect();
+   const distance=space.offsetHeight;
+   if(distance<=0)return;
+   setIndex(journeyStageAt(stickyTop.current-rect.top,distance,stages.length));
+  }
+  function onScroll(){if(enabled.current&&!frame)frame=window.requestAnimationFrame(update);}
+  function measure(){
+   if(!root||!card)return;
+   const header=document.querySelector(".public-nav-header");
+   const top=Math.ceil((header?.getBoundingClientRect().height??64)+22);
+   stickyTop.current=top;
+   root.style.setProperty("--journey-sticky-top",top+"px");
+   // Small or zoomed viewports must never trap or hide the content.
+   const fits=window.innerHeight-top-16>=card.offsetHeight;
+   const next=!reduced.matches&&CSS.supports("position","sticky")&&fits;
+   enabled.current=next;
+   root.dataset.scroll=next?"true":"false";
+   setScrollEnabled(next);
+   onScroll();
+  }
+  measure();
+  const observer=typeof ResizeObserver==="undefined"?null:new ResizeObserver(measure);
+  observer?.observe(card);
+  window.addEventListener("resize",measure,{passive:true});
+  window.addEventListener("scroll",onScroll,{passive:true});
+  reduced.addEventListener("change",measure);
+  return()=>{
+   observer?.disconnect();
+   window.removeEventListener("resize",measure);
+   window.removeEventListener("scroll",onScroll);
+   reduced.removeEventListener("change",measure);
+   if(frame)window.cancelAnimationFrame(frame);
+  };
+ },[]);
+ function chooseStage(next:number){
+  setIndex(next);
+  if(!enabled.current||!rail.current||!runway.current)return;
+  const start=rail.current.getBoundingClientRect().top+window.scrollY-stickyTop.current;
+  const target=start+journeyStageOffset(next,runway.current.offsetHeight,stages.length);
+  window.scrollTo({top:Math.max(0,target),behavior:"auto"});
+ }
  const active=stages[index],Icon=active.Icon;
- return <div className="motion-journey-demo" ref={stage}>
-  <div className="motion-journey-tabs" role="group" aria-label="Dining visit stages">{stages.map(({title,Icon:Symbol},i)=><button type="button" key={title} aria-pressed={index===i} onClick={()=>{setPlaying(false);setIndex(i);}}><span className="motion-node"><Symbol size={22}/></span><span><small>0{i+1}</small>{title}</span></button>)}</div>
+ return <div className="motion-journey-demo" ref={rail}>
+  <div className="motion-journey-pin" ref={panel}>
+  <div className="motion-journey-tabs" role="group" aria-label="Dining visit stages">{stages.map(({title,Icon:Symbol},i)=><button type="button" key={title} aria-pressed={index===i} onClick={()=>chooseStage(i)}><span className="motion-node"><Symbol size={22}/></span><span><small>0{i+1}</small>{title}</span></button>)}</div>
   <div className="motion-journey-track" aria-hidden="true"><span style={{width:(index/3)*100+"%"}}/><i style={{left:(index/3)*100+"%"}}/></div>
-  <div className="motion-journey-content"><div className="motion-journey-copy"><p className="motion-overline">0{index+1} / 04 · TABLE 04</p><h3>{active.title}</h3><p>{active.detail}</p><div className="motion-current-status"><Icon size={18}/>{active.status}</div><button className="motion-demo-play" type="button" onClick={toggle} aria-label={playing?"Pause dining journey":"Play dining journey or advance to next stage"}>{playing?<Pause size={17}/>:<Play size={17}/>} {playing?"Pause demo":"Play full journey"}</button></div>
+  <div className="motion-journey-content"><div className="motion-journey-copy"><p className="motion-overline">0{index+1} / 04 · TABLE 04</p><h3>{active.title}</h3><p>{active.detail}</p><div className="motion-current-status"><Icon size={18}/>{active.status}</div><p className="motion-scroll-hint">{scrollEnabled?<><ArrowDown size={16} aria-hidden="true"/> Scroll to explore the next stage</>:<>Choose a stage above to explore</>}</p></div>
   <div className={"motion-stage motion-stage-"+index} aria-label={"Illustrative "+active.title+" view"} key={index}>
    {index===0?<div className="motion-stage-order"><DemoPhone ordered/><div className="motion-stage-notice"><Check size={18}/> Order #204 received</div></div>:index===1?<div className="motion-demo-board"><div className="motion-board-title"><ChefHat size={23}/><b>Kitchen display</b><span>Example ticket</span></div><div className="motion-board-ticket"><div><strong>#204</strong><span>Table 04</span></div><p>1 × Paneer tikka <b>₹260</b></p><p>1 × Dal tadka <b>₹180</b></p><div className="motion-board-progress"><span/><span/><span className="pending"/></div><small><Clock3 size={14}/> Preparing</small></div></div>:index===2?<div className="motion-demo-board"><div className="motion-board-title"><HandPlatter size={23}/><b>Floor service</b><span>Ready</span></div><div className="motion-floor-map">{["03","04","05","06"].map(n=><div key={n} className={n==="04"?"ready-table":""}><UtensilsCrossed size={24}/><b>Table {n}</b><small>{n==="04"?"Ready to serve":n==="03"?"Available":"In service"}</small></div>)}</div><div className="motion-served-strip"><Check size={17}/> Order #204 · Table 04 ready</div></div>:<div className="motion-demo-board"><div className="motion-board-title"><ReceiptText size={23}/><b>Table 04 · Bill</b></div><div className="motion-board-ticket"><p>Paneer tikka <b>₹260</b></p><p>Dal tadka <b>₹180</b></p><p className="motion-total">Amount due <b>₹440</b></p><div className="motion-served-strip">Confirm payment after receipt</div></div></div>}
   </div></div><p className="motion-demo-caption">Interactive example, not a live restaurant transaction.</p>
+  </div><div className="motion-journey-runway" ref={runway} aria-hidden="true"/>
  </div>;
 }

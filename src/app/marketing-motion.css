@@ -24,3 +24,59 @@
  @keyframes motion-qr-phone{from{transform:rotate(13deg) translateY(14px)}to{transform:rotate(5deg) translateY(-8px)}}
  }
 }
+
+/* Native scroll-driven journey: sticky only when the entire panel fits below the header.
+   Keep the same visual height across stages so scrolling backwards is deterministic. */
+.motion-journey-demo{--journey-sticky-top:88px;overflow-anchor:none}
+.motion-journey-pin{background:#f7f7ef;min-width:0;padding-block:8px 12px}
+.motion-journey-runway{display:none}
+.motion-scroll-hint{display:flex;align-items:center;gap:7px;color:#526258;font-size:12px!important;margin-top:15px;line-height:1.35!important}
+.motion-scroll-hint svg{flex:none;color:#396d48}
+.motion-journey-demo .motion-journey-content{min-width:0}
+.motion-journey-demo .motion-stage{height:360px;min-height:0;padding:16px}
+.motion-journey-demo .motion-stage-order{width:min(100%,250px)}
+.motion-journey-demo .motion-stage-order .motion-phone{width:70%}
+.motion-journey-demo .motion-stage-order .motion-phone img{aspect-ratio:1.45}
+.motion-journey-demo .motion-journey-copy{min-height:230px}
+.motion-journey-demo .motion-demo-caption{margin-top:7px}
+@media(prefers-reduced-motion:no-preference){
+ .motion-journey-demo[data-scroll=true] .motion-journey-pin{position:sticky;top:var(--journey-sticky-top);z-index:2}
+ .motion-journey-demo[data-scroll=true] .motion-journey-runway{display:block;height:clamp(640px,160svh,1400px);pointer-events:none}
+ .motion-journey-demo .motion-stage{animation:motion-stage-in .28s ease-out both}
+}
+@media(max-width:900px){
+ .motion-journey-demo{margin-top:22px}
+ .motion-journey-demo .motion-journey-tabs{gap:5px}
+ .motion-journey-demo .motion-journey-tabs button{flex-direction:column;text-align:center;justify-content:center;gap:4px;min-height:58px;padding:3px 0;font-size:12px;line-height:1.1}
+ .motion-journey-demo .motion-node{width:36px;height:36px}
+ .motion-journey-demo .motion-node svg{width:18px;height:18px}
+ .motion-journey-demo .motion-journey-track{margin:6px 0 13px}
+ .motion-journey-demo .motion-journey-content{gap:12px;grid-template-columns:minmax(0,1fr)}
+ .motion-journey-demo .motion-journey-copy{min-height:0}
+ .motion-journey-demo .motion-journey-copy h3{font-size:26px;margin:5px 0 6px;line-height:1.1}
+ .motion-journey-demo .motion-journey-copy>p:not(.motion-overline):not(.motion-scroll-hint){font-size:14px;line-height:1.4;min-height:3em}
+ .motion-journey-demo .motion-current-status{margin-top:8px;font-size:13px}
+ .motion-journey-demo .motion-scroll-hint{margin-top:7px}
+ .motion-journey-demo .motion-stage{height:250px;min-height:0;padding:10px}
+ .motion-journey-demo .motion-stage-order{width:min(100%,220px);padding:0}
+ .motion-journey-demo .motion-stage-order .motion-phone{width:145px;padding:8px;border-width:4px;border-radius:15px}
+ .motion-journey-demo .motion-stage-order .motion-phone-top{margin-bottom:6px;font-size:9px}
+ .motion-journey-demo .motion-stage-order .motion-phone>small{font-size:7px}
+ .motion-journey-demo .motion-stage-order .motion-phone h3{font-size:15px;margin:4px 0 6px}
+ .motion-journey-demo .motion-stage-order .motion-phone img{aspect-ratio:1.65}
+ .motion-journey-demo .motion-stage-order .motion-phone-food{font-size:11px;margin-top:5px}
+ .motion-journey-demo .motion-stage-order .motion-phone>p{font-size:8px;margin:2px 0 6px}
+ .motion-journey-demo .motion-stage-order .motion-phone-action{font-size:8px;padding:5px}
+ .motion-journey-demo .motion-stage-notice{left:32%;bottom:5%;font-size:10px;padding:7px 9px}
+ .motion-journey-demo .motion-demo-board{padding:10px}
+ .motion-journey-demo .motion-board-title{padding-bottom:8px;font-size:13px}
+ .motion-journey-demo .motion-board-ticket{margin-top:8px;padding:10px}
+ .motion-journey-demo .motion-board-ticket p{padding:6px 0;font-size:12px}
+ .motion-journey-demo .motion-floor-map{gap:6px;margin-top:8px}
+ .motion-journey-demo .motion-floor-map>div{gap:3px;padding:7px 4px}
+ .motion-journey-demo .motion-floor-map svg{width:18px;height:18px}
+ .motion-journey-demo .motion-floor-map small{font-size:9px}
+ .motion-journey-demo .motion-served-strip{padding:7px;margin-top:7px;font-size:11px}
+ .motion-journey-demo .motion-board-ticket .motion-total{font-size:16px}
+}
+@media(max-width:360px){.motion-journey-demo .motion-journey-tabs button{font-size:10px}.motion-journey-demo .motion-stage-notice{left:24%}}
