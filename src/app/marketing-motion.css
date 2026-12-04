@@ -15,7 +15,7 @@
 @media(max-width:520px){.marketing .motion-hero h1{font-size:clamp(58px,13.6vw,82px)}.marketing .orv-motion-home h2{font-size:clamp(36px,10.2vw,52px)}.motion-hero{padding-top:30px}.motion-hero-copy>p:not(.motion-overline):not(.motion-note){font-size:16px}.motion-actions{gap:8px;margin-top:20px}.motion-primary,.motion-secondary{font-size:12px;min-height:46px;padding:11px 12px;gap:6px}.motion-hero-art{aspect-ratio:.98}.motion-hero-phone{left:5%;width:47%;top:5%}.motion-phone{padding:9px;border-width:4px;border-radius:15px}.motion-phone-top{margin-bottom:9px;font-size:10px}.motion-phone h3{font-size:17px;margin:5px 0 8px}.motion-phone>small{font-size:7px}.motion-phone>p{font-size:8px;margin-bottom:8px}.motion-phone-action{padding:7px 5px;font-size:9px}.motion-phone-action svg{width:12px}.motion-hero-ticket{right:1%;width:51%;top:10%}.motion-ticket-header{padding:10px 8px}.motion-ticket-header>span{font-size:12px}.motion-ticket-header svg{width:15px}.motion-ticket-header small{font-size:8px}.motion-ticket-body{padding:10px 8px 14px}.motion-ticket-body h3{font-size:19px;margin:4px 0 8px}.motion-ticket-body p{font-size:9px;padding:7px 0}.motion-hero-ready{top:57%;right:0;padding:8px 10px;gap:6px}.motion-hero-ready b,.motion-qr-notice b{font-size:11px}.motion-hero-ready small,.motion-qr-notice small{font-size:9px}.motion-check{width:27px;height:27px}.motion-check svg{width:16px}.motion-hero-bill{bottom:8%;left:29%;padding:8px 10px}.motion-hero-bill b{font-size:20px}.motion-art-caption{font-size:9px}.motion-hero-foot{font-size:8px;letter-spacing:.06em;gap:8px}.motion-hero-foot>span{gap:5px}.motion-qr-scene{aspect-ratio:1.02}.motion-qr-face{padding:12px 10px}.motion-qr-face strong{font-size:24px;margin:12px 0 8px}.motion-qr-symbol{padding:8px}.motion-qr-face>span{font-size:12px}.motion-qr-phone{top:7%;right:6%;width:43%}.motion-qr-notice{bottom:10%;padding:8px 10px;gap:6px}.motion-journey-tabs{gap:5px}.motion-journey-tabs button{flex-direction:column;align-items:center;text-align:center;gap:6px;padding:5px 0;font-size:11px;line-height:1.1}.motion-journey-tabs button>span:last-child{gap:4px}.motion-journey-tabs small{font-size:9px}.motion-node{width:40px;height:40px}.motion-node svg{width:19px}.motion-journey-track{margin-bottom:20px}.motion-stage{min-height:300px;padding:14px;border-radius:12px}.motion-stage-order .motion-phone{width:69%}.motion-stage-notice{left:30%;font-size:10px;padding:7px 8px}.motion-demo-board{padding:12px}.motion-board-ticket{padding:12px}.motion-board-title{font-size:13px}.motion-board-ticket p{font-size:12px}.motion-team-section .role-picker button{padding:10px 14px}.motion-team-section .team-feature>div:first-child{display:block}.motion-team-section .team-feature>div:first-child a{display:inline-flex;margin-top:8px}.motion-team-section .team-screen{padding:8px}.motion-team-section .team-screen .panel-image{border-radius:5px}.motion-owner-links{grid-template-columns:1fr;gap:18px}.motion-solution-grid{gap:10px}.motion-solution-grid article{padding:16px;min-height:200px}.motion-solution-main{min-height:245px!important}.motion-solution-grid h3{font-size:21px}.motion-solution-grid p{font-size:13px}.motion-trust-visual{grid-template-columns:1fr;gap:10px}.motion-trust-orbit{grid-row:auto;width:100px;margin:25px auto}.motion-trust-orbit svg{width:52px}.motion-trust-visual>div:not(.motion-trust-orbit){padding:13px}.motion-demo-caption{text-align:left}}
 @media(max-width:350px){.motion-hero-art{aspect-ratio:.88}.motion-qr-scene{aspect-ratio:.93}.motion-hero-ready{top:58%}.motion-actions{flex-wrap:wrap}.motion-journey-tabs button{font-size:10px}.motion-stage-notice{left:22%}.motion-solution-grid{grid-template-columns:1fr}.motion-solution-main{grid-column:auto}}
 @media(prefers-reduced-motion:no-preference){
- .motion-hero-copy{animation:motion-rise .65s ease-out both}.motion-hero-art{animation:motion-rise .8s .08s ease-out both}.motion-stage{animation:motion-stage-in .34s ease-out both}.motion-journey-track span{transition:width .45s cubic-bezier(.2,.8,.2,1)}.motion-journey-track i{transition:left .45s cubic-bezier(.2,.8,.2,1)}.motion-journey-tabs button,.motion-link,.motion-primary,.motion-secondary{transition:background-color .18s,color .18s,opacity .18s}
+ .motion-hero-copy{animation:motion-rise .65s ease-out both}.motion-hero-art{animation:motion-rise .8s .08s ease-out both}.motion-stage{animation:motion-stage-in .34s ease-out both}.motion-journey-track span{transition:width .18s ease-out}.motion-journey-track i{transition:left .18s ease-out}.motion-journey-tabs button,.motion-link,.motion-primary,.motion-secondary{transition:background-color .18s,color .18s,opacity .18s}
  @keyframes motion-rise{from{opacity:.2;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@keyframes motion-stage-in{from{opacity:.45;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
  @supports(animation-timeline:view()){
  .motion-reveal{animation:motion-rise linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
@@ -39,7 +39,7 @@
 .motion-journey-demo .motion-demo-caption{margin-top:7px}
 @media(prefers-reduced-motion:no-preference){
  .motion-journey-demo[data-scroll=true] .motion-journey-pin{position:sticky;top:var(--journey-sticky-top);z-index:2}
- .motion-journey-demo[data-scroll=true] .motion-journey-runway{display:block;height:400vh;height:400svh;pointer-events:none}
+ .motion-journey-demo[data-scroll=true] .motion-journey-runway{display:block;height:180vh;height:180svh;pointer-events:none}
  .motion-journey-demo .motion-stage{animation:motion-stage-in .42s ease-out both}
 }
 @media(max-width:900px){
@@ -78,7 +78,7 @@
 }
 @media(max-width:360px){.motion-journey-demo .motion-journey-tabs button{font-size:10px}.motion-journey-demo .motion-stage-notice{left:24%}}
 
-/* Full-screen pacing: each of the four stages has one viewport of scroll travel. */
+/* Each stage uses 45% of the viewport (typically one or two normal swipes). */
 .motion-journey-section{padding-bottom:clamp(22px,3vw,38px)}
 @media(max-width:900px){
  .motion-journey-section{padding-bottom:20px}
@@ -114,3 +114,6 @@
   .motion-journey-demo[data-scroll=true] .motion-stage-notice{left:25%}
  }
 }
+
+/* The existing top bar follows the actual scroll position, without animation lag. */
+.motion-journey-demo[data-scroll=true] .motion-journey-track>span,.motion-journey-demo[data-scroll=true] .motion-journey-track>i{transition:none}
