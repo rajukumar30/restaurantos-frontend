@@ -41,7 +41,7 @@
 .motion-journey-demo .motion-demo-caption{margin-top:7px}
 @media(prefers-reduced-motion:no-preference){
  .motion-journey-demo[data-scroll=true] .motion-journey-pin{position:sticky;top:var(--journey-sticky-top);z-index:2}
- .motion-journey-demo[data-scroll=true] .motion-journey-runway{display:block;height:clamp(640px,160svh,1400px);pointer-events:none}
+ .motion-journey-demo[data-scroll=true] .motion-journey-runway{display:block;height:clamp(320px,45svh,460px);pointer-events:none}
  .motion-journey-demo .motion-stage{animation:motion-stage-in .28s ease-out both}
 }
 @media(max-width:900px){
@@ -80,3 +80,25 @@
  .motion-journey-demo .motion-board-ticket .motion-total{font-size:16px}
 }
 @media(max-width:360px){.motion-journey-demo .motion-journey-tabs button{font-size:10px}.motion-journey-demo .motion-stage-notice{left:24%}}
+
+/* Compact scroll travel: avoid a long empty tail beneath the pinned demo.
+   The next section can enter the viewport while the last stages complete. */
+.motion-journey-section{padding-bottom:clamp(22px,3vw,38px)}
+.motion-journey-demo .motion-scroll-hint{min-height:20px}
+@media(max-width:900px){
+ .motion-journey-section{padding-bottom:20px}
+ .motion-journey-demo .motion-stage{height:clamp(250px,34svh,310px)}
+ .motion-journey-demo .motion-stage-order .motion-phone{width:clamp(145px,20svh,177px)}
+ .motion-journey-demo .motion-stage-notice{max-width:100%;white-space:normal}
+ @media(prefers-reduced-motion:no-preference){
+  .motion-journey-demo[data-scroll=true] .motion-journey-runway{height:clamp(208px,30svh,300px)}
+ }
+}
+@media(max-width:900px) and (min-height:780px){
+ .motion-journey-demo .motion-demo-board{padding:16px}
+ .motion-journey-demo .motion-board-title{padding-bottom:12px}
+ .motion-journey-demo .motion-board-ticket{padding:14px;margin-top:12px}
+ .motion-journey-demo .motion-board-ticket p{padding:9px 0}
+ .motion-journey-demo .motion-floor-map{gap:8px;margin-top:12px}
+ .motion-journey-demo .motion-floor-map>div{padding:10px 5px}
+}
