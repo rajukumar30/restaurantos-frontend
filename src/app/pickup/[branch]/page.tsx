@@ -18,7 +18,7 @@ import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, t
 import {readGuestDraft} from "@/lib/guest-cart-draft";
 import {guestViewFromUrl, trackingOrderFromUrl, type GuestView} from "@/lib/guest-routes";
 import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
-import {PickupError, pickupApi, pickupMoney, pickupRequest, type PickupOrder} from "@/lib/pickup";
+import {PickupError, pickupApi, pickupIsCollected, pickupMoney, pickupRequest, pickupTrackingRequest, type PickupOrder} from "@/lib/pickup";
 import {razorpayLoader, supportedUpiApps, type CustomUpiCheckout, type UpiAppCode} from "@/lib/pickup-upi";
 
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
@@ -73,6 +73,7 @@ function PickupGuest({branch}: {branch: string}) {
   const [error, setError] = useState("");
   const [paymentNotice, setPaymentNotice] = useState("");
   const [trackingError, setTrackingError] = useState("");
+  const [checkedTrackingToken, setCheckedTrackingToken] = useState<string | null>(null);
   const [trackingId, setTrackingId] = useState<string | null>(null);
   const [requestedView, setView] = useState<PickupView>("home");
   const [contact, setContact] = useState<PickupContact | null>(null);
@@ -191,7 +192,7 @@ function PickupGuest({branch}: {branch: string}) {
   }
 
   const token = session?.token;
-  const collected = !!tracking?.paidAt && tracking.items.every(item => item.status === "COLLECTED");
+  const collected = tracking !== null && pickupIsCollected(tracking);
   useEffect(() => {
     if (!token || collected) return;
     const abort = new AbortController();
@@ -203,14 +204,15 @@ function PickupGuest({branch}: {branch: string}) {
       running = true;
       const request = {headers: {"X-Pickup-Token": token!}, signal: abort.signal};
       try {
-        let order = await pickupRequest<PickupOrder>(path + "/tracking", request);
+        let order = await pickupTrackingRequest(path + "/tracking", request);
         if (!order.paidAt && !lock.current && !document.hidden && Date.now() >= nextRecovery) {
           nextRecovery = Date.now() + 30000;
           try {
-            order = await pickupRequest<PickupOrder>(path + "/verify", {...request, method: "POST"});
+            order = await pickupTrackingRequest(path + "/verify", {...request, method: "POST"});
           } catch { /* Keep showing the last known order and continue polling. */ }
         }
         if (!abort.signal.aborted && sessionToken.current === token) {
+          setCheckedTrackingToken(token!);
           setTracking(current => current?.paidAt && !order.paidAt ? current : order);
           setTrackingError("");
           if (order.paidAt) {
@@ -225,8 +227,13 @@ function PickupGuest({branch}: {branch: string}) {
           }
         }
       } catch (e) {
-        if (!abort.signal.aborted && (!(e instanceof PickupError) || e.status !== 404)) {
-          setTrackingError("Tracking is temporarily unavailable. Reconnecting…");
+        if (!abort.signal.aborted && sessionToken.current === token) {
+          if (e instanceof PickupError && e.status === 404) {
+            setCheckedTrackingToken(token!);
+            setTrackingError("");
+          } else {
+            setTrackingError("Tracking is temporarily unavailable. Reconnecting…");
+          }
         }
       } finally {
         running = false;
@@ -238,12 +245,17 @@ function PickupGuest({branch}: {branch: string}) {
       nextRecovery = 0;
       void poll();
     }
+    function resumeTracking() {
+      if (!document.hidden) reconnect();
+    }
     void poll();
     window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", resumeTracking);
     return () => {
       abort.abort();
       window.clearTimeout(timer);
       window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", resumeTracking);
     };
   }, [token, path, collected]);
 
@@ -251,19 +263,24 @@ function PickupGuest({branch}: {branch: string}) {
     if (view !== "orders" || !previous.length) return;
     const abort = new AbortController();
     const finished = new Set<string>();
+    const unpaid = new Set<string>();
     let timer: number | undefined;
+    let running = false;
     async function pollPrevious() {
+      if (running || abort.signal.aborted) return;
+      running = true;
       let failed = false;
       const updates: Record<string, PickupOrder | null> = {};
       for (const priorToken of previous) {
         if (abort.signal.aborted) return;
-        if (finished.has(priorToken)) continue;
+        if (finished.has(priorToken) || unpaid.has(priorToken)) continue;
         try {
-          const order = await pickupRequest<PickupOrder>(path + "/tracking", {
+          const order = await pickupTrackingRequest(path + "/tracking", {
             headers: {"X-Pickup-Token": priorToken}, signal: abort.signal,
           });
           updates[priorToken] = order;
-          if (!order.paidAt || order.items.every(item => item.status === "COLLECTED")) finished.add(priorToken);
+          if (pickupIsCollected(order)) finished.add(priorToken);
+          else if (!order.paidAt) unpaid.add(priorToken);
         } catch (e) {
           if (e instanceof PickupError && e.status === 404) {
             updates[priorToken] = null;
@@ -274,10 +291,28 @@ function PickupGuest({branch}: {branch: string}) {
       if (abort.signal.aborted) return;
       setPreviousOrders(current => ({...current, ...updates}));
       setHistoryError(failed);
-      if (finished.size < previous.length) timer = window.setTimeout(pollPrevious, document.hidden ? 20000 : 5000);
+      running = false;
+      if (finished.size + unpaid.size < previous.length) {
+        timer = window.setTimeout(pollPrevious, document.hidden ? 20000 : 5000);
+      }
+    }
+    function reconnect() {
+      window.clearTimeout(timer);
+      unpaid.clear();
+      void pollPrevious();
+    }
+    function resumeTracking() {
+      if (!document.hidden) reconnect();
     }
     void pollPrevious();
-    return () => { abort.abort(); window.clearTimeout(timer); };
+    window.addEventListener("online", reconnect);
+    document.addEventListener("visibilitychange", resumeTracking);
+    return () => {
+      abort.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("online", reconnect);
+      document.removeEventListener("visibilitychange", resumeTracking);
+    };
   }, [view, previous, path]);
 
   const items = menu?.categories.flatMap(category => category.items) ?? [];
@@ -337,10 +372,13 @@ function PickupGuest({branch}: {branch: string}) {
     navigate("orders");
     releasePayment();
     if (!paymentId) return;
-    void pickupRequest<PickupOrder>(path + "/verify?paymentId=" + encodeURIComponent(paymentId), {
+    void pickupTrackingRequest(path + "/verify?paymentId=" + encodeURIComponent(paymentId), {
       method: "POST", headers: {"X-Pickup-Token": token},
     }).then(order => {
-      if (order.paidAt && sessionToken.current === token) { setTracking(order); setAwaitingConfirmation(false); }
+      if (order.paidAt && sessionToken.current === token) {
+        setTracking(current => current?.paidAt ? current : order);
+        setAwaitingConfirmation(false);
+      }
     }).catch(() => { /* The gateway webhook and tracking can still complete checkout. */ });
   }
 
@@ -548,7 +586,7 @@ function PickupGuest({branch}: {branch: string}) {
   const trackedOrder = tracking && tracking.id === trackingId && paid ? tracking : earlierOrders.find(order => order.id === trackingId);
   const trackingStopped = !!trackingError || historyError;
   const trackingLoading = !trackedOrder && !trackingStopped && (
-    (!!session && !tracking) || historyLoading
+    (!!token && checkedTrackingToken !== token && !tracking) || historyLoading
   );
   const menuProps = {
     branding, locationLabel: menu?.branchName, cart: visibleCart,
@@ -659,6 +697,7 @@ function PickupGuest({branch}: {branch: string}) {
           <p className="mx-auto mt-2 max-w-xs text-sm text-[var(--guest-muted)]">After you pay, your pickup number and kitchen updates will appear here.</p>
           <button type="button" className={primary + " mt-5"} onClick={() => navigate("menu")}>Browse menu</button>
         </div>}
+        {paid && trackingError && <p role="status" className="mt-3 text-sm text-[var(--guest-muted)]">{trackingError}</p>}
         {(earlierOrders.length > 0 || historyLoading || historyError) && <section className="mt-6 space-y-3" aria-labelledby="earlier-pickups">
           <h2 id="earlier-pickups" className="text-lg font-extrabold">Earlier orders</h2>
           {historyError && <p role="status" className="text-sm text-[var(--guest-muted)]">Some pickup updates are temporarily unavailable. Reconnecting…</p>}

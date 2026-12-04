@@ -22,3 +22,22 @@ export async function pickupRequest<T>(path: string, options: RequestInit = {}):
 export class PickupError extends Error {
   constructor(public readonly status: number, message: string) { super(message); }
 }
+
+export function pickupIsCollected(order: PickupOrder) {
+  return !!order.paidAt && order.items.length > 0 && order.items.every(item => item.status === "COLLECTED");
+}
+
+export async function pickupTrackingRequest(path: string, options: RequestInit): Promise<PickupOrder> {
+  const controller = new AbortController();
+  const source = options.signal;
+  const cancel = () => controller.abort();
+  if (source?.aborted) cancel();
+  else source?.addEventListener("abort", cancel, {once: true});
+  const timeout = setTimeout(cancel, 8000);
+  try {
+    return await pickupRequest<PickupOrder>(path, {...options, signal: controller.signal});
+  } finally {
+    clearTimeout(timeout);
+    source?.removeEventListener("abort", cancel);
+  }
+}

@@ -1,6 +1,6 @@
 import {ArrowRight, ChefHat, HandPlatter} from "lucide-react";
 import {GuestOrderStatusCard, GuestOrderTimeline, GuestOrderTrackingLayout} from "@/components/guest-order-tracking-layout";
-import {pickupMoney, pickupStatus, type PickupOrder} from "@/lib/pickup";
+import {pickupIsCollected, pickupMoney, pickupStatus, type PickupOrder} from "@/lib/pickup";
 
 const stages = [
   {key: "PREPARING", label: "Preparing", description: "The kitchen is preparing your order."},
@@ -9,13 +9,15 @@ const stages = [
 ];
 
 export function pickupTrackingStage(order: PickupOrder) {
-  if (order.items.every(item => item.status === "COLLECTED")) return 2;
-  return order.items.every(item => item.status !== "PREPARING") ? 1 : 0;
+  if (pickupIsCollected(order)) return 2;
+  return order.items.length > 0 && order.items.every(item => item.status !== "PREPARING") ? 1 : 0;
 }
 
 export function pickupTrackingLabel(order: PickupOrder) {
   const stage = pickupTrackingStage(order);
-  return stage === 0 && order.items.some(item => item.status === "READY") ? "Some items ready" : stages[stage].label;
+  if (stage === 0 && order.items.some(item => item.status === "READY")) return "Some items ready";
+  if (stage === 0 && order.items.some(item => item.status === "COLLECTED")) return "Preparing remaining items";
+  return stages[stage].label;
 }
 
 export default function PickupOrderTracking({order, loading, stopped, onBack, onMenu}: {
@@ -32,7 +34,9 @@ export default function PickupOrderTracking({order, loading, stopped, onBack, on
       <GuestOrderStatusCard icon={index > 0 || someReady ? <HandPlatter size={22} aria-hidden/> : <ChefHat size={22} aria-hidden/>}
         headline={pickupTrackingLabel(order)} summary={someReady
           ? "Show your pickup number at the counter for your ready items."
-          : stages[index].description}
+          : index === 0 && order.items.some(item => item.status === "COLLECTED")
+            ? "The kitchen is still preparing the rest of your order."
+            : stages[index].description}
         number={order.pickupNumber ?? ""} numberLabel="Pickup number" total={pickupMoney(order.amountPaise)}/>
       <GuestOrderTimeline stages={stages.map((stage, i) => ({
         ...stage,
