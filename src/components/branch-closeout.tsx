@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect, useState, type FormEvent} from "react";
+import OrviloSelect from "@/components/ui/orvilo-select";
 import {pickupMoney, pickupRequest} from "@/lib/pickup";
 
 type Payment = {source: "TABLE" | "PICKUP" | "COUNTER"; id: string; orderReference: string;
@@ -187,10 +188,10 @@ function CloseoutPanel({tenant, branch, token}: {tenant: string; branch: string;
         </div>}
         {selectedRefund && <form key={selectedRefund.id} onSubmit={event => void submit(event, "update")} className="space-y-3 rounded-xl bg-[#f2f5ef] p-3">
           <p className="text-xs text-[#56625a]">Record what happened in the merchant account or till. Mark completed after verifying the refund there.</p>
-          <label className="block text-xs font-semibold">Status<select name="status" className={input} defaultValue={selectedRefund.status === "PROCESSING" ? "COMPLETED" : "PROCESSING"}>
+          <label className="block text-xs font-semibold">Status<OrviloSelect name="status" className={input} defaultValue={selectedRefund.status === "PROCESSING" ? "COMPLETED" : "PROCESSING"}>
             {selectedRefund.status === "REQUESTED" && <option value="PROCESSING">Processing</option>}
             <option value="COMPLETED">Completed</option><option value="FAILED">Failed</option>
-          </select></label>
+          </OrviloSelect></label>
           <label className="block text-xs font-semibold">Refund or till reference
             <input name="reference" readOnly={!!selectedRefund.reference} defaultValue={selectedRefund.reference ?? ""} maxLength={120} className={input}/>
           </label>
@@ -217,10 +218,10 @@ function CloseoutPanel({tenant, branch, token}: {tenant: string; branch: string;
           {selectedPayment?.payment.id === payment.id && selectedPayment.payment.source === payment.source &&
             <form key={selectedPayment.requestId} onSubmit={event => void submit(event, "request")} className="mt-3 space-y-3 rounded-xl bg-[#f2f5ef] p-3">
               <label className="block text-xs font-semibold">Refund amount (₹)<input name="amount" type="number" required min="0.01" step="0.01" max={payment.amountPaise / 100} className={input}/></label>
-              <label className="block text-xs font-semibold">Reason<select name="reason" className={input}>
+              <label className="block text-xs font-semibold">Reason<OrviloSelect name="reason" className={input}>
                 <option value="CUSTOMER_REQUEST">Customer request</option><option value="ORDER_ISSUE">Order issue</option>
                 <option value="DUPLICATE_PAYMENT">Duplicate payment</option><option value="OTHER">Other</option>
-              </select></label>
+              </OrviloSelect></label>
               <button className={solid} disabled={busy}>Save request</button>
               <button type="button" className={button + " ml-2"} disabled={busy} onClick={() => setSelectedPayment(null)}>Cancel</button>
             </form>}
