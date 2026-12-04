@@ -41,6 +41,9 @@ export default function LoginPage() {
         setAuthenticatorCode("");
         return;
       }
+      if (response.status === 429) {
+        throw new Error("Too many sign-in attempts. Wait a few minutes and try again.");
+      }
       const raw = await response.text();
       let payload = null;
       if (raw.trim()) {
