@@ -11,3 +11,7 @@ export function trackingOrderFromUrl(search:string):string|null{
 }
 export function guestViewHref(qrToken:string,view:GuestView){const base="/order/"+encodeURIComponent(qrToken);return view==="home"?base:base+"?view="+view;}
 export function guestTrackingHref(qrToken:string,orderId:string){return "/order/"+encodeURIComponent(qrToken)+"?view=tracking&orderId="+encodeURIComponent(orderId);}
+
+export function publicMenuOrderHref(serviceType: string | undefined, branchId: string): string | null {
+ return serviceType === "SELF_SERVICE_DINE_IN" ? "/pickup/" + encodeURIComponent(branchId) : null;
+}

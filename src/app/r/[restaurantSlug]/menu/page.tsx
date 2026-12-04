@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { publicMenuOrderHref } from "@/lib/guest-routes";
 import OrviloSelect from "@/components/ui/orvilo-select";
 
 import { useEffect, useState } from "react";
@@ -11,7 +13,7 @@ const API = process.env.NEXT_PUBLIC_API_BASE_URL ?? "https://krlio-g5egfgctbtead
 type Item = { id:string; name:string; description?:string; price:number; dietaryType:string; prepTimeMinutes:number;imageUrl?:string;available?:boolean };
 type Category = { id:string; name:string; description?:string; sortOrder:number; items:Item[] };
 type Branch = { id:string; name:string };
-type Menu = { restaurantName:string; slug:string; branches:Branch[]; branchId:string; branchName:string; categories:Category[]; branding?:Branding };
+type Menu = { restaurantName:string; slug:string; branches:Branch[]; branchId:string; branchName:string; categories:Category[]; branding?:Branding; serviceType?:"TABLE_SERVICE"|"SELF_SERVICE_DINE_IN" };
 
 export default function RestaurantPublicMenuPage() {
   const params = useParams<{restaurantSlug:string}>();
@@ -44,6 +46,7 @@ export default function RestaurantPublicMenuPage() {
   }, [params.restaurantSlug, searchParams]);
 
   const branding=resolveBranding(menu);
+  const orderHref = menu && publicMenuOrderHref(menu.serviceType, menu.branchId);
   return <main className="guest-theme min-h-screen" style={brandStyle(branding)}>
     <GuestPageHeader branding={branding}/>
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-8 sm:py-10">
@@ -61,7 +64,10 @@ export default function RestaurantPublicMenuPage() {
             </label>
             <span className="text-xs text-[var(--guest-muted)]">{menu.branchName}</span>
           </div>
-          <p className="mt-4 text-sm text-[var(--guest-muted)]">Browse the menu at this branch. To place a dine-in order, scan your table’s QR code.</p>
+          {orderHref ? <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Link href={orderHref} className="inline-flex min-h-11 items-center rounded-[var(--guest-radius)] bg-[var(--guest-accent)] px-4 py-2 text-sm font-semibold text-[var(--guest-accent-text)]">Order and pay</Link>
+            <p className="text-sm text-[var(--guest-muted)]">Collect your order at the counter when it’s ready.</p>
+          </div> : <p className="mt-4 text-sm text-[var(--guest-muted)]">Scan your table’s QR code to order, ask for service, or view your bill.</p>}
         </div>
         {menu.categories.map(category=><section key={category.id} className="mb-5 overflow-hidden rounded-[var(--guest-radius)] border border-[var(--guest-border)] bg-[var(--guest-surface)]">
           <div className="border-b border-[var(--guest-border)] px-5 py-4"><h2 className="font-bold">{category.name}</h2>{category.description&&<p className="mt-1 text-xs text-[var(--guest-muted)]">{category.description}</p>}</div>
