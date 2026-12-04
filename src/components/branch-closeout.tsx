@@ -111,7 +111,10 @@ function CloseoutPanel({tenant, branch, token}: {tenant: string; branch: string;
       } else if (action === "update" && selectedRefund) {
         path = "/refunds/" + selectedRefund.id;
         method = "PATCH";
-        body = {status: form.get("status"), reference: String(form.get("reference") ?? "").trim() || null};
+        const status = form.get("status");
+        const recordedTime = form.get("completedAt");
+        body = {status, reference: String(form.get("reference") ?? "").trim() || null,
+          completedAt: status === "COMPLETED" && recordedTime ? new Date(String(recordedTime)).toISOString() : null};
       } else {
         body = {from: new Date(windowDates.from).toISOString(), to: new Date(windowDates.to).toISOString(),
           ...Object.fromEntries(fields.map(([key]) => [key, paise(form.get(key))])),
@@ -190,6 +193,10 @@ function CloseoutPanel({tenant, branch, token}: {tenant: string; branch: string;
           </select></label>
           <label className="block text-xs font-semibold">Refund or till reference
             <input name="reference" readOnly={!!selectedRefund.reference} defaultValue={selectedRefund.reference ?? ""} maxLength={120} className={input}/>
+          </label>
+          <label className="block text-xs font-semibold">Completion time (optional)
+            <input name="completedAt" type="datetime-local" step="1" className={input}/>
+            <span className="mt-1 block font-normal text-[#56625a]">For an earlier completed refund, enter the time shown in the merchant account or till.</span>
           </label>
           <button className={solid} disabled={busy}>Save refund status</button>
           <button type="button" className={button + " ml-2"} disabled={busy} onClick={() => setSelectedRefund(null)}>Cancel</button>
