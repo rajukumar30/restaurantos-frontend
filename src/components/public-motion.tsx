@@ -10,7 +10,7 @@ const stages=[
  {title:"Settle",detail:"The cashier reviews the combined visit bill and confirms payment received.",status:"Ready to pay",Icon:ReceiptText},
 ] as const;
 function DemoPhone({ordered=false}:{ordered?:boolean}){
- return <div className="motion-phone"><div className="motion-phone-top"><span/><b>Orvilo</b><span>•••</span></div><small>TABLE 04 · MENU</small><h3>Today's favourites</h3><Image src="/marketing/paneer-tikka.webp" alt="" width={384} height={288} sizes="220px"/><div className="motion-phone-food"><b>Paneer tikka</b><span>₹260</span></div><p>Charred paneer & vegetables</p><div className="motion-phone-action"><ShoppingBag size={14}/>{ordered?"Order placed":"1 item · ₹260"}<ArrowRight size={14}/></div></div>;
+ return <div className="motion-phone"><div className="motion-phone-top"><span/><b>Orvilo</b><span>•••</span></div><small>TABLE 04 · MENU</small><h3>Today’s favourites</h3><Image src="/marketing/paneer-tikka.webp" alt="" width={384} height={288} sizes="220px"/><div className="motion-phone-food"><b>Paneer tikka</b><span>₹260</span></div><p>Charred paneer & vegetables</p><div className="motion-phone-action"><ShoppingBag size={14}/>{ordered?"Order placed":"1 item · ₹260"}<ArrowRight size={14}/></div></div>;
 }
 export function HeroComposition(){
  return <div className="motion-hero-art" aria-label="Illustrative restaurant ordering, kitchen ticket and payment interfaces">
