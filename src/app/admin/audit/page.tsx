@@ -1,4 +1,5 @@
 "use client";
+import {quoteAuditCsvCell} from "@/lib/audit-csv";
 import OrviloSelect from "@/components/ui/orvilo-select";
 import {useEffect,useState} from "react";
 import {ShieldCheck,History} from "lucide-react";
@@ -10,15 +11,16 @@ export default function AuditPage(){
  const [tenantId,setTenantId]=useState("");
  const [page,setPage]=useState(0);
  useEffect(()=>{setTenantId(new URLSearchParams(window.location.search).get("tenantId")??"");},[]);
- const [events,setEvents]=useState<Event[]>([]);
+ const [result,setResult]=useState<{tenantId:string;page:number;events:Event[]}|null>(null);
+ const events=result?.tenantId===tenantId&&result.page===page?result.events:[];
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState("");
  const [actionFilter,setActionFilter]=useState("");
  const visibleEvents=events.filter(e=>e.action.toLowerCase().includes(actionFilter.trim().toLowerCase()));
  function exportCurrentPage(){
-  const quote=(v:unknown)=>`"${String(v??"").replaceAll('"','""')}"`;
+  if(loading||visibleEvents.length===0)return;
   const lines=[["Timestamp","Actor","Restaurant","Action","Feature","Old value","New value"],...visibleEvents.map(e=>[e.createdAt,e.actorName,e.restaurantName,e.action,e.featureKey??"",e.oldValue??"",e.newValue??""])];
-  const csv="\uFEFF"+lines.map(row=>row.map(quote).join(",")).join("\r\n");
+  const csv="\uFEFF"+lines.map(row=>row.map(quoteAuditCsvCell).join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=`restaurantos-audit-page-${page+1}.csv`;document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
  }
@@ -37,8 +39,8 @@ export default function AuditPage(){
   if(tenantId)query.set("tenantId",tenantId);
   fetch(API+"/api/v1/platform/audit?"+query,{headers:{Authorization:"Bearer "+token},signal:controller.signal,cache:"no-store"})
    .then(async r=>{const p=await r.json();if(!r.ok||!p.success||!Array.isArray(p.data))throw Error(p.message||"Could not load audit history");return p.data as Event[];})
-   .then(d=>{if(!controller.signal.aborted)setEvents(d);})
-   .catch(e=>{if(!controller.signal.aborted){setError(e.message);setEvents([]);}})
+   .then(d=>{if(!controller.signal.aborted)setResult({tenantId,page,events:d});})
+   .catch(e=>{if(!controller.signal.aborted){setError(e.message);setResult(null);}})
    .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
   return()=>controller.abort();
  },[tenantId,page]);
