@@ -263,7 +263,7 @@ body:has(.public-nav-dialog[open]){overflow:hidden}
  .marketing .public-menu-groups .public-menu-link{min-height:45px;font-size:clamp(18px,5vw,24px);letter-spacing:-.04em;padding-block:7px}
  .marketing .public-menu-account .public-menu-link{font-size:15px;letter-spacing:0}
 }
-@media(prefers-reduced-motion:no-preference){.marketing .public-nav-dialog[open]{animation:orv-menu-in .24s ease-out both}@keyframes orv-menu-in{from{opacity:.3;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
+
 
 /* Shared editorial finish for public routes only. Forms and application styling remain unchanged. */
 .marketing .motion-public-footer{background:#14281e;color:#e6f1e3;padding-top:clamp(35px,6vw,65px)}
@@ -280,3 +280,49 @@ body:has(.public-nav-dialog[open]){overflow:hidden}
 .marketing .marketing-cta .marketing-button-warm{background:#d2edaa;color:#14281e}
 .marketing .marketing-cta .marketing-button-warm:hover{background:#e6f4cf}
 @media(max-width:480px){.marketing .motion-footer-brand{font-size:clamp(70px,22vw,120px)}.marketing .motion-public-footer .marketing-copyright{font-size:11px}}
+
+/* Animated public navigation. Keep header height and sticky offset stable for the service journey. */
+.marketing .public-nav-header{background:rgb(255 255 255 / 97%);border-color:#dfe7de;transform-origin:top center}
+.marketing .public-nav-header[data-scrolled=true]{background:rgb(255 255 255 / 93%);border-color:#b9cdbd;box-shadow:0 9px 32px #14281e24}
+.public-menu-glyph{position:relative;display:block;width:23px;height:20px}
+.public-menu-glyph i{position:absolute;display:block;width:23px;height:2px;left:0;top:9px;border-radius:3px;background:currentColor;transform-origin:center}
+.public-menu-glyph i:first-child{transform:translateY(-7px)}
+.public-menu-glyph i:last-child{transform:translateY(7px)}
+.public-menu-glyph.is-close i:first-child,.public-mobile-trigger[aria-expanded=true] i:first-child{transform:rotate(45deg)}
+.public-menu-glyph.is-close i:nth-child(2),.public-mobile-trigger[aria-expanded=true] i:nth-child(2){opacity:0;transform:scaleX(.3)}
+.public-menu-glyph.is-close i:last-child,.public-mobile-trigger[aria-expanded=true] i:last-child{transform:rotate(-45deg)}
+.marketing .public-menu-heading div>span span{display:inline;margin:0;font:inherit;color:inherit}
+.marketing .public-nav-dialog[data-closing=true]{pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ .marketing .public-nav-header{animation:orv-header-in .52s cubic-bezier(.2,.8,.2,1) both;transition:background-color .28s,border-color .28s,box-shadow .28s,border-radius .28s}
+ .marketing .public-nav-header[data-scrolled=true]{border-radius:18px}
+ .public-menu-glyph i{transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .18s}
+ .public-more-button svg{transition:transform .25s ease}
+ .public-more-button[aria-expanded=true] svg{transform:rotate(180deg)}
+ .marketing .public-join svg{transition:transform .22s ease}
+ .marketing .public-join:is(:hover,:focus-visible) svg{transform:translateX(3px)}
+ .marketing .public-nav-dialog[open]{animation:orv-menu-reveal .46s cubic-bezier(.16,1,.3,1) both;transform-origin:top right}
+ .marketing .public-nav-dialog[open]::backdrop{animation:orv-backdrop-in .3s ease both}
+ .marketing .public-nav-dialog[open] .public-menu-heading{animation:orv-menu-item .4s .04s cubic-bezier(.2,.8,.2,1) both}
+ .marketing .public-nav-dialog[open] .public-menu-group>p{animation:orv-menu-item .36s .07s ease-out both}
+ .marketing .public-nav-dialog[open] .public-menu-link{animation:orv-menu-item .38s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(.07s + var(--menu-order,0)*.045s);transition:background-color .2s,color .2s}
+ .public-menu-group .public-menu-link:nth-of-type(1){--menu-order:0}.public-menu-group .public-menu-link:nth-of-type(2){--menu-order:1}.public-menu-group .public-menu-link:nth-of-type(3){--menu-order:2}.public-menu-group .public-menu-link:nth-of-type(4){--menu-order:3}.public-menu-group .public-menu-link:nth-of-type(5){--menu-order:4}.public-menu-group .public-menu-link:nth-of-type(6){--menu-order:5}
+ .public-menu-account .public-menu-link{--menu-order:5}
+ .marketing .public-nav-dialog[open] .public-menu-close .public-menu-glyph.is-close i:first-child{animation:orv-icon-top .32s .06s both}
+ .marketing .public-nav-dialog[open] .public-menu-close .public-menu-glyph.is-close i:nth-child(2){animation:orv-icon-middle .25s .06s both}
+ .marketing .public-nav-dialog[open] .public-menu-close .public-menu-glyph.is-close i:last-child{animation:orv-icon-bottom .32s .06s both}
+ .marketing .public-nav-dialog[open][data-closing=true]{animation:orv-menu-dismiss .3s cubic-bezier(.4,0,.8,.2) both}
+ .marketing .public-nav-dialog[open][data-closing=true]::backdrop{animation:orv-backdrop-out .3s ease both}
+ @keyframes orv-header-in{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes orv-menu-reveal{from{clip-path:inset(0 0 100% 0 round 16px);opacity:.7}to{clip-path:inset(0 0 0 0 round 0);opacity:1}}
+ @keyframes orv-menu-dismiss{from{clip-path:inset(0 0 0 0);opacity:1}to{clip-path:inset(0 0 100% 0 round 16px);opacity:.4}}
+ @keyframes orv-menu-item{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes orv-backdrop-in{from{opacity:0}to{opacity:1}}@keyframes orv-backdrop-out{from{opacity:1}to{opacity:0}}
+ @keyframes orv-icon-top{from{transform:translateY(-7px)}to{transform:rotate(45deg)}}@keyframes orv-icon-middle{from{opacity:1;transform:scaleX(1)}to{opacity:0;transform:scaleX(.3)}}@keyframes orv-icon-bottom{from{transform:translateY(7px)}to{transform:rotate(-45deg)}}
+}
+@media(max-width:700px){
+ .marketing .public-nav-dialog .public-menu-heading{position:sticky;top:0;z-index:1;background:#d2edaa;padding-block:8px 14px}
+ .marketing .public-nav-dialog .public-menu-heading p{font-size:32px}
+ .marketing .public-nav-dialog .public-menu-heading .public-menu-close{border-radius:50%}
+ .marketing .public-menu-groups .public-menu-link{letter-spacing:-.045em}
+}
