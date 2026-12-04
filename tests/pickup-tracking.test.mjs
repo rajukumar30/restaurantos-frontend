@@ -4,11 +4,11 @@ import fs from "node:fs";
 import Module from "node:module";
 import ts from "typescript";
 
-const module = new Module("pickup");
-module._compile(ts.transpileModule(fs.readFileSync("src/lib/pickup.ts", "utf8"), {
+const pickupModule = new Module("pickup");
+pickupModule._compile(ts.transpileModule(fs.readFileSync("src/lib/pickup.ts", "utf8"), {
   compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022},
 }).outputText, "pickup.js");
-const {pickupIsCollected, pickupTrackingRequest} = module.exports;
+const {pickupIsCollected, pickupTrackingRequest} = pickupModule.exports;
 
 test("only a paid order with every line collected stops pickup updates", () => {
   const collected = {status: "COLLECTED"};
