@@ -4,6 +4,7 @@ import {ArrowUpRight, Check, CircleAlert, Copy, CreditCard, Download, Monitor, P
 import QRCode from "qrcode";
 import Link from "next/link";
 import {useEffect, useState} from "react";
+import BranchCloseout from "@/components/branch-closeout";
 import OrviloSelect from "@/components/ui/orvilo-select";
 import {pickupRequest, PickupError, type PickupBranch} from "@/lib/pickup";
 
@@ -155,6 +156,7 @@ export default function OwnerPickup() {
     </p>}
 
     {settings && <>
+      {session && branch && <BranchCloseout key={session.tenant + "/" + branch} tenant={session.tenant} branch={branch} token={session.token}/>}
       <section aria-labelledby="ordering-heading" className={card + " mb-4 p-4 sm:mb-5 sm:p-5"}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
