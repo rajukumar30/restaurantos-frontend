@@ -21,7 +21,7 @@ import {razorpayLoader, supportedUpiApps, type CustomUpiCheckout, type UpiAppCod
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
 type Choice = {itemId: string; quantity: number};
 type Checkout = {keyId: string; gatewayOrderId: string; amountPaise: number; paid: boolean};
-type Session = {token: string; items: Choice[]; notes?: string};
+type Session = {token: string; items: Choice[]; notes?: string; confirmationPending?: boolean};
 type SavedOrders = {session: Session | null; previous: string[]};
 const orderToken = /^[a-f0-9]{64}$/;
 type PickupView = GuestView | "payment";
@@ -78,7 +78,7 @@ function PickupGuest({branch}: {branch: string}) {
   const [editingProfile, setEditingProfile] = useState(false);
   const [notes, setNotes] = useState("");
   const [checkoutTotal, setCheckoutTotal] = useState<number | null>(null);
-  const view = requestedView === "payment" && tracking?.paidAt ? "orders" : requestedView;
+  const view = requestedView === "payment" && (tracking?.paidAt || awaitingConfirmation) ? "orders" : requestedView;
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -103,6 +103,7 @@ function PickupGuest({branch}: {branch: string}) {
       restoredSession = valid;
       sessionToken.current = valid?.token ?? null;
       setSession(valid);
+      setAwaitingConfirmation(valid?.confirmationPending === true);
       setPrevious(prior);
       if ((valid || prior.length) && !new URLSearchParams(window.location.search).has("view")) setView("orders");
     } catch { /* Current session is still usable without storage. */ }
@@ -191,11 +192,20 @@ function PickupGuest({branch}: {branch: string}) {
     if (!token || collected) return;
     const abort = new AbortController();
     let timer: number | undefined;
+    let running = false;
+    let nextRecovery = 0;
     async function poll() {
+      if (running || abort.signal.aborted) return;
+      running = true;
+      const request = {headers: {"X-Pickup-Token": token!}, signal: abort.signal};
       try {
-        const order = await pickupRequest<PickupOrder>(path + "/tracking", {
-          headers: {"X-Pickup-Token": token!}, signal: abort.signal,
-        });
+        let order = await pickupRequest<PickupOrder>(path + "/tracking", request);
+        if (!order.paidAt && !lock.current && !document.hidden && Date.now() >= nextRecovery) {
+          nextRecovery = Date.now() + 30000;
+          try {
+            order = await pickupRequest<PickupOrder>(path + "/verify", {...request, method: "POST"});
+          } catch { /* Keep showing the last known order and continue polling. */ }
+        }
         if (!abort.signal.aborted && sessionToken.current === token) {
           setTracking(current => current?.paidAt && !order.paidAt ? current : order);
           setTrackingError("");
@@ -215,11 +225,22 @@ function PickupGuest({branch}: {branch: string}) {
           setTrackingError("Tracking is temporarily unavailable. Reconnecting…");
         }
       } finally {
+        running = false;
         if (!abort.signal.aborted) timer = window.setTimeout(poll, document.hidden ? 12000 : 3500);
       }
     }
+    function reconnect() {
+      window.clearTimeout(timer);
+      nextRecovery = 0;
+      void poll();
+    }
     void poll();
-    return () => { abort.abort(); window.clearTimeout(timer); };
+    window.addEventListener("online", reconnect);
+    return () => {
+      abort.abort();
+      window.clearTimeout(timer);
+      window.removeEventListener("online", reconnect);
+    };
   }, [token, path, collected]);
 
   useEffect(() => {
@@ -300,6 +321,13 @@ function PickupGuest({branch}: {branch: string}) {
 
   function verifyPayment(token: string, paymentId?: string) {
     if (sessionToken.current !== token) return;
+    // Read the latest saved session because gateway callbacks can outlive a render.
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as SavedOrders | null;
+      if (saved?.session?.token === token) {
+        localStorage.setItem(storageKey, JSON.stringify({...saved, session: {...saved.session, confirmationPending: true}}));
+      }
+    } catch { /* Tracking and provider verification are still available. */ }
     setPaymentNotice("");
     setAwaitingConfirmation(true);
     navigate("orders");

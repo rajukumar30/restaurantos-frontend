@@ -5,10 +5,11 @@ import QRCode from "qrcode";
 import Link from "next/link";
 import {useEffect, useState} from "react";
 import OrviloSelect from "@/components/ui/orvilo-select";
-import {pickupRequest, type PickupBranch} from "@/lib/pickup";
+import {pickupRequest, PickupError, type PickupBranch} from "@/lib/pickup";
 
 type Settings = {enabled: boolean; paymentsConfigured: boolean};
 type LoadedSettings = {branch: string; settings: Settings};
+type PaymentReview = {paymentId: string; gatewayOrderId: string; amountPaise: number; currency: string; observedAt: string};
 
 const button = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#213d32] disabled:opacity-50";
 const primary = button + " bg-[#213d32] text-white hover:bg-[#305344]";
@@ -21,6 +22,8 @@ export default function OwnerPickup() {
   const [branch, setBranch] = useState("");
   const [session, setSession] = useState<{token: string; tenant: string} | null>(null);
   const [loaded, setLoaded] = useState<LoadedSettings | null>(null);
+  const [review, setReview] = useState<{base: string; rows?: PaymentReview[]; failed?: boolean} | null>(null);
+  const [reviewVersion, setReviewVersion] = useState(0);
   const [qr, setQr] = useState<{url: string; image?: string} | null>(null);
   const [origin, setOrigin] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,7 +57,9 @@ export default function OwnerPickup() {
     return () => abort.abort();
   }, []);
 
-  const base = session && branch ? "/tenants/" + encodeURIComponent(session.tenant) + "/branches/" + encodeURIComponent(branch) + "/pickup/settings" : "";
+  const pickupBase = session && branch ? "/tenants/" + encodeURIComponent(session.tenant) + "/branches/" + encodeURIComponent(branch) + "/pickup" : "";
+  const base = pickupBase ? pickupBase + "/settings" : "";
+  const currentReview = review?.base === pickupBase ? review : null;
   const menuLink = branch && origin ? origin + "/pickup/" + encodeURIComponent(branch) : "";
   const settings = loaded?.branch === branch ? loaded.settings : null;
   const active = settings?.enabled === true;
@@ -69,6 +74,21 @@ export default function OwnerPickup() {
       .catch(e => { if (!abort.signal.aborted) setError(e.message); });
     return () => abort.abort();
   }, [base, branch, session]);
+
+  useEffect(() => {
+    if (!pickupBase || !session) return;
+    const abort = new AbortController();
+    pickupRequest<PaymentReview[]>(pickupBase + "/payment-review", {
+      headers: {Authorization: "Bearer " + session.token}, signal: abort.signal,
+    }).then(rows => {
+      if (!abort.signal.aborted) setReview({base: pickupBase, rows});
+    }).catch(error => {
+      if (!abort.signal.aborted && (!(error instanceof PickupError) || error.status !== 403)) {
+        setReview({base: pickupBase, failed: true});
+      }
+    });
+    return () => abort.abort();
+  }, [pickupBase, reviewVersion, session]);
 
   useEffect(() => {
     let current = true;
@@ -162,6 +182,29 @@ export default function OwnerPickup() {
             "Razorpay setup is required before guests can place paid orders. Contact your Orvilo administrator."}
         </p>
       </section>
+
+      {currentReview && <section aria-labelledby="payment-review-heading" className={card + " mb-4 p-4 sm:p-5"}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="payment-review-heading" className="text-lg font-extrabold">Payment review</h2>
+          <button type="button" className={secondary} onClick={() => setReviewVersion(value => value + 1)}>Refresh</button>
+        </div>
+        {currentReview.failed ? <p role="status" className="mt-2 text-sm text-[#56625a]">Payment review is temporarily unavailable.</p>
+          : currentReview.rows?.length ? <>
+            <p className="mt-2 text-sm text-[#56625a]">Check these captured payments in the branch’s Razorpay account before asking the guest to pay again.</p>
+            <ul className="mt-3 divide-y divide-[#e7ebe3]">
+              {currentReview.rows.map(row => <li key={row.paymentId} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3 text-sm">
+                <div className="min-w-0">
+                  <p className="break-all font-bold">{row.paymentId}</p>
+                  <p className="break-all text-xs text-[#56625a]">{row.gatewayOrderId}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-bold">{row.currency === "INR" ? (row.amountPaise / 100).toLocaleString("en-IN", {style: "currency", currency: "INR"}) : row.amountPaise + " " + row.currency + " minor units"}</p>
+                  <p className="text-xs text-[#56625a]">{new Date(row.observedAt).toLocaleString("en-IN")}</p>
+                </div>
+              </li>)}
+            </ul>
+          </> : <p className="mt-2 text-sm text-[#56625a]">No unmatched captured payments for this branch.</p>}
+      </section>}
 
       {active && menuLink && <section aria-label="Guest ordering tools" className="grid items-start gap-4 md:grid-cols-[1.55fr_1fr] md:gap-5">
         <section aria-labelledby="guest-qr-heading" className={card + " overflow-hidden"}>
