@@ -9,13 +9,16 @@ import {GuestPageTitle,GuestProfile} from "@/components/guest-profile";
 import GuestOrderLink from "@/components/guest-order-link";
 import PickupOrderTracking, {pickupTrackingLabel} from "@/components/pickup-order-tracking";
 import {GuestCart} from "@/components/guest-cart";
+import GuestMenuRetry from "@/components/guest-menu-retry";
+import {useGuestMenu} from "@/lib/use-guest-menu";
+import {guestCartTotalPaise, retainPublishedDishes} from "@/lib/guest-menu";
 import PickupPayment, {GuestContactFields, PickupContactForm, pickupPaymentNames, type PickupContact, type PickupPaymentMethod, type UpiState} from "@/components/pickup-payment";
 import type {GuestDish} from "@/components/guest-dish-card";
 import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, type GuestMenuCategory} from "@/components/guest-menu-views";
 import {readGuestDraft} from "@/lib/guest-cart-draft";
 import {guestViewFromUrl, trackingOrderFromUrl, type GuestView} from "@/lib/guest-routes";
 import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
-import {PickupError, pickupMoney, pickupRequest, type PickupOrder} from "@/lib/pickup";
+import {PickupError, pickupApi, pickupMoney, pickupRequest, type PickupOrder} from "@/lib/pickup";
 import {razorpayLoader, supportedUpiApps, type CustomUpiCheckout, type UpiAppCode} from "@/lib/pickup-upi";
 
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
@@ -57,8 +60,7 @@ function PickupGuest({branch}: {branch: string}) {
   const storageKey = "orvilo_pickup_" + branch;
   const cartKey = "orvilo_pickup_cart_" + branch;
   const profileKey = "orvilo_pickup_profile_" + branch;
-  const [menu, setMenu] = useState<Menu | null>(null);
-  const [menuError, setMenuError] = useState("");
+  const {menu, issue: menuIssue, refresh: refreshMenu} = useGuestMenu<Menu>(pickupApi + "/api/v1" + path + "/menu");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [session, setSession] = useState<Session | null>(null);
   const [previous, setPrevious] = useState<string[]>([]);
@@ -123,11 +125,13 @@ function PickupGuest({branch}: {branch: string}) {
       } catch { /* Cart remains usable in memory. */ }
     }
     setInitialized(true);
-    const abort = new AbortController();
-    pickupRequest<Menu>(path + "/menu", {signal: abort.signal}).then(setMenu)
-      .catch(e => { if (!abort.signal.aborted) setMenuError(e.message); });
-    return () => abort.abort();
-  }, [path, storageKey, cartKey, profileKey]);
+  }, [storageKey, cartKey, profileKey]);
+
+  useEffect(() => {
+    if (!initialized || !menu || session) return;
+    const dishes = menu.categories.flatMap(category => category.items);
+    setCart(current => retainPublishedDishes(current, dishes));
+  }, [initialized, menu, session]);
 
   useEffect(() => {
     if (!initialized) return;
@@ -287,12 +291,12 @@ function PickupGuest({branch}: {branch: string}) {
   const visibleCart = paid ? {} : cart;
   const cartItems = items.filter(item => visibleCart[item.id] > 0);
   const count = cartItems.reduce((quantity, item) => quantity + cart[item.id], 0);
-  const total = cartItems.reduce((amount, item) => amount + Math.round(item.price * 100) * cart[item.id], 0);
+  const total = guestCartTotalPaise(cart, cartItems);
   const selectedDish = items.find(item => item.id === dishId);
   const branding = resolveBranding(menu);
   const browsing = view === "home" || view === "menu";
   function change(itemId: string, delta: number) {
-    if (lock.current || cartLocked || (delta > 0 && !items.some(item => item.id === itemId && item.available !== false))) return;
+    if (lock.current || cartLocked || (delta > 0 && (menuIssue || !items.some(item => item.id === itemId && item.available !== false)))) return;
     const quantity = visibleCart[itemId] ?? 0;
     const next = Math.max(0, Math.min(20, quantity + delta));
     if (next === quantity) return;
@@ -349,7 +353,8 @@ function PickupGuest({branch}: {branch: string}) {
   }
 
   async function preparePayment() {
-    if (!contact) return null;
+    if (!contact || menuIssue) return null;
+    const shownAmount = tracking?.amountPaise ?? checkoutTotal ?? total;
     const next = session ?? {
       token: Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join(""),
       items: cartItems.map(item => ({itemId: item.id, quantity: cart[item.id]})),
@@ -360,7 +365,8 @@ function PickupGuest({branch}: {branch: string}) {
       const checkout = await pickupRequest<Checkout>(path + "/checkout", {
         method: "POST",
         headers: {"Content-Type": "application/json", "X-Pickup-Token": next.token},
-        body: JSON.stringify({items: next.items, guestName: contact.name, guestPhone: contact.phone, notes: notes.trim() || null}),
+        body: JSON.stringify({items: next.items, guestName: contact.name, guestPhone: contact.phone, notes: notes.trim() || null,
+          ...(shownAmount > 0 ? {expectedAmountPaise: shownAmount} : {})}),
       });
       if (checkout.paid) {
         verifyPayment(next.token);
@@ -368,12 +374,20 @@ function PickupGuest({branch}: {branch: string}) {
       }
       if (checkout.keyId.startsWith("rzp_test_")) setUpiState("test");
       setCheckoutTotal(checkout.amountPaise);
+      if (checkout.amountPaise !== shownAmount) {
+        setPaymentNotice("Review the confirmed total before continuing to payment.");
+        return null;
+      }
       return {checkout, token: next.token};
     } catch (e) {
-      if (e instanceof PickupError && e.status === 409 && !session) {
-        save(null);
-        setCheckoutTotal(null);
-        navigate("menu");
+      if (e instanceof PickupError && [400, 403, 404, 409, 423].includes(e.status)) {
+        refreshMenu();
+        if (e.status === 409 && !session) {
+          save(null);
+          setCheckoutTotal(null);
+          navigate("menu");
+          throw new Error("The menu changed. Review your cart before continuing.");
+        }
       }
       throw e;
     }
@@ -409,7 +423,7 @@ function PickupGuest({branch}: {branch: string}) {
   }
 
   async function pay(method: PickupPaymentMethod) {
-    if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu) return;
+    if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu || menuIssue) return;
     lock.current = true;
     setBusy(true);
     setError("");
@@ -425,7 +439,7 @@ function PickupGuest({branch}: {branch: string}) {
   }
 
   async function chooseUpiApp(app: UpiAppCode) {
-    if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu) return;
+    if (lock.current || awaitingConfirmation || tracking?.paidAt || !menu || menuIssue) return;
     const existing = upiCheckout.current;
     if (existing && existing.token === sessionToken.current) {
       if (existing.supportedApps.includes(app)) launchUpi(existing, app);
@@ -554,8 +568,9 @@ function PickupGuest({branch}: {branch: string}) {
     <GuestPageHeader branding={branding} tableName={menu?.branchName}/>
     <div className={"mx-auto px-4 py-5 sm:px-8 sm:py-8 " + (view === "payment" ? "max-w-5xl" : "max-w-3xl")}>
       {!initialized && <p role="status">Loading restaurant…</p>}
-      {initialized && browsing && !menu && <div className="panel py-12 text-center text-sm text-[var(--guest-muted)]">
-        <p role={menuError ? "alert" : "status"}>{menuError || "Loading restaurant menu…"}</p>
+      {menuIssue && <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
+      {initialized && browsing && !menu && !menuIssue && <div className="panel py-12 text-center text-sm text-[var(--guest-muted)]">
+        <p role="status">Loading restaurant menu…</p>
       </div>}
       {initialized && menu && browsing && <>
         {(paid || earlierOrders.length > 0) && <button type="button" onClick={() => navigate("orders")}
@@ -581,8 +596,8 @@ function PickupGuest({branch}: {branch: string}) {
         onContinue={details => {saveProfile(details); setEditingContact(false);}}/> :
         <PickupPayment items={paymentItems} total={paymentTotal}
         busy={busy}
-        canPay={!!menu && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
-        error={error || menuError} notice={paymentNotice} onBack={backToCart}
+        canPay={!!menu && !menuIssue && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
+        error={error} notice={paymentNotice} onBack={backToCart}
         onContinue={method => void pay(method)} upiState={upiState} openingUpi={openingUpi}
         onEditContact={() => setEditingContact(true)}
         onSelectApp={() => {
@@ -630,9 +645,8 @@ function PickupGuest({branch}: {branch: string}) {
             </ul>
             <p className="mt-4 font-bold">Total {pickupMoney(tracking.amountPaise)}</p>
           </>}
-          {!paid && !awaitingConfirmation && !menu && menuError && <p role="status" className="mt-3">{menuError}</p>}
           {!paid && <p className="mt-3 text-sm text-[var(--guest-muted)]">{paymentNotice ? paymentNotice + " " : ""}The kitchen receives your order after payment is confirmed.</p>}
-          {!paid && !awaitingConfirmation && <button type="button" className={primary + " mt-4"} disabled={busy || !menu} onClick={() => navigate("payment")}>
+          {!paid && !awaitingConfirmation && <button type="button" className={primary + " mt-4"} disabled={busy || !menu || !!menuIssue} onClick={() => navigate("payment")}>
             {busy ? "Opening checkout…" : "Continue to payment"}
           </button>}
           {count > 0 && <button type="button" disabled={cartLocked} className="ml-4 min-h-11 text-sm font-semibold text-[var(--guest-link)]"
@@ -687,8 +701,9 @@ function PickupGuest({branch}: {branch: string}) {
     {selectedDish && <GuestDishDetails item={selectedDish} quantity={visibleCart[selectedDish.id] ?? 0} readOnly={cartLocked}
       onChange={delta => change(selectedDish.id, delta)} onClose={() => setDishId(null)}/>}
     {showCart && <GuestCart locationLabel={menu?.branchName} cartItems={cartItems} cart={cart} total={total/100}
-      onClose={()=>setShowCart(false)} change={change} error={error} disabled={cartLocked}
+      onClose={()=>setShowCart(false)} change={change} error={error} disabled={cartLocked || !!menuIssue}
       onSubmit={()=>{setError("");navigate("payment");}} submitLabel={"Continue to payment · "+pickupMoney(total)}>
+      {menuIssue && <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
       <label className="mt-4 block text-sm font-semibold">Special instructions (optional)
         <textarea rows={2} maxLength={500} value={notes} disabled={cartLocked}
           onChange={event => {

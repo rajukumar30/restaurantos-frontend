@@ -1,5 +1,8 @@
 "use client";
 
+import GuestMenuRetry from "@/components/guest-menu-retry";
+import {guestCartTotalPaise, retainPublishedDishes} from "@/lib/guest-menu";
+import {useGuestMenu} from "@/lib/use-guest-menu";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {useGuestMenuEvents} from "@/lib/realtime/use-guest-menu-events";
 import {useGuestOrderEvents} from "@/lib/realtime/use-guest-order-events";
@@ -33,9 +36,8 @@ export default function GuestOrderPage(){
 }
 function GuestWorkspace({qrToken}:{qrToken:string}){
   const dining=useDiningSession(qrToken);
-  const [menu,setMenu]=useState<Menu|null>(null);
-  const [loading,setLoading]=useState(true);
-  const [error,setError]=useState("");
+  const {menu,loading,issue:menuIssue,refresh:refreshMenu}=useGuestMenu<Menu>(
+    `${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}`);
   const [draft,setDraft]=useState<GuestDraft>(emptyGuestDraft);
   const [draftReady,setDraftReady]=useState(false);
   const [requestedCoupon,setRequestedCoupon]=useState("");
@@ -96,29 +98,6 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
   const visibleOrders=Array.from(new Map([...guestOrders,...verifiedOrders].map(o=>[o.orderId,o])).values()).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
 
 
-  const menuRefreshRef=useRef<()=>void>(()=>{});
-  const refreshMenu=useCallback(()=>menuRefreshRef.current(),[]);
-  useEffect(()=>{
-    if(!qrToken)return;let cancelled=false,inFlight=false,queued=false,loaded=false;
-    const controller=new AbortController();
-    async function load(){
-      if(cancelled)return;if(inFlight){queued=true;return;}inFlight=true;
-      try{
-        const response=await fetch(`${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}`,{cache:"no-store",signal:controller.signal});
-        const payload=await response.json();
-        if(!response.ok||!payload.success)throw new Error(payload.message??"This table QR code is not available.");
-        if(!cancelled){
-          setMenu(payload.data);loaded=true;setError("");
-          // Retain sold-out items in cart for explicit removal, but remove deleted/unpublished items.
-          const nextIds=new Set<string>((payload.data as Menu).categories.flatMap(category=>category.items.map(item=>item.id)));
-          setCart(current=>{const next=Object.fromEntries(Object.entries(current).filter(([id])=>nextIds.has(id)));return Object.keys(next).length===Object.keys(current).length?current:next;});
-        }
-      }catch(e){if(!cancelled&&!loaded)setError(e instanceof Error?e.message:"Unable to load this restaurant menu.");}
-      finally{inFlight=false;if(!cancelled){setLoading(false);if(queued){queued=false;void load();}}}
-    }
-    menuRefreshRef.current=()=>void load();void load();
-    return()=>{cancelled=true;controller.abort();menuRefreshRef.current=()=>{};};
-  },[qrToken]);
   useGuestMenuEvents(qrToken,menu?.branchId||"",refreshMenu);
 
   const diningValidateRef=useRef(dining.validate);diningValidateRef.current=dining.validate;
@@ -140,13 +119,13 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
   useGuestOrderEvents(qrToken,receiptOrderId,()=>{void refreshReceiptStatus();});
 
   const items=useMemo(()=>menu?.categories.flatMap(category=>category.items)??[],[menu]);
-  useEffect(()=>{if(!menu||!draftReady)return;const ids=new Set(items.map(item=>item.id));setDraft(current=>{const entries=Object.entries(current.cart).filter(([id,n])=>ids.has(id)&&n>0);return entries.length===Object.keys(current.cart).length?current:{...current,cart:Object.fromEntries(entries),updatedAt:Date.now()};});},[menu,items,draftReady]);
+  useEffect(()=>{if(!menu||!draftReady)return;setDraft(current=>{const retained=retainPublishedDishes(current.cart,items);return retained===current.cart?current:{...current,cart:retained,updatedAt:Date.now()};});},[menu,items,draftReady]);
   const cartItems=items.filter(item=>(cart[item.id]??0)>0);
   const selectedDish=dishSelection?items.find(item=>item.id===dishSelection.id)??null:null;
   const cartBlocked=cartItems.some(item=>item.available===false);
   const count=cartItems.reduce((sum,item)=>sum+(cart[item.id]??0),0);
-  const total=cartItems.reduce((sum,item)=>sum+item.price*(cart[item.id]??0),0);
-  function change(itemId:string,delta:number){if(!draftReady||(activeVisitId&&draft.visitId!==activeVisitId))return;if(delta>0&&!items.some(item=>item.id===itemId&&item.available!==false))return;setCart(current=>({...current,[itemId]:Math.min(20,Math.max(0,(current[itemId]??0)+delta))}));}
+  const total=guestCartTotalPaise(cart,cartItems)/100;
+  function change(itemId:string,delta:number){if(!draftReady||(activeVisitId&&draft.visitId!==activeVisitId))return;if(delta>0&&(menuIssue||!items.some(item=>item.id===itemId&&item.available!==false)))return;setCart(current=>({...current,[itemId]:Math.min(20,Math.max(0,(current[itemId]??0)+delta))}));}
 
   useEffect(()=>{const read=()=>{const page=guestViewFromUrl(window.location.search,window.location.hash);const tracking=trackingOrderFromUrl(window.location.search);setTrackingId(tracking);setGuestPage(page);setOrdersOpen(page==="orders"&&!tracking);setCategoryOpen(false);setReceipt(null);setShowCart(false);setAuthOpen(false);setSelectedDish(null);};read();window.addEventListener("popstate",read);return()=>window.removeEventListener("popstate",read);},[qrToken]);
   useEffect(()=>{try{const saved=localStorage.getItem("restaurantos_guest_orders_"+qrToken);if(saved)setGuestOrders(JSON.parse(saved));}catch{/* ignore */}},[qrToken]);
@@ -202,7 +181,7 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
     setAuthError("");setAuthOpen(false);if(count>0)setShowCart(true);
   }
   async function placeOrder(){
-    if(!menu||!count||submittingRef.current||!draftReady||dining.restoring)return;
+    if(!menu||menuIssue||!count||submittingRef.current||!draftReady||dining.restoring)return;
     if(dining.mode===null){setOrderError("Could not confirm ordering settings. Refresh dining access and try again.");void dining.validate();return;}
     if(dining.mode==="SECURE"&&!diningVerified){returnToCart.current=true;setShowCart(false);dining.openDialog();return;}
     if(dining.session&&draft.visitId!==dining.session.visitId){setOrderError("Your dining visit changed. Review your cart before ordering.");return;}
@@ -216,7 +195,8 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
       const session=dining.session??await dining.join(null);
       if(draft.visitId&&draft.visitId!==session.visitId){setDraft(current=>attachGuestDraft(current,session.visitId,Date.now()));setDraftNotice("Previous dining visit ended. Start a fresh cart for this visit.");throw Error("Your dining visit changed. No order was placed.");}
       setDraft(current=>attachGuestDraft(current,session.visitId,Date.now()));
-      const body=JSON.stringify({customerName:orderName,customerPhone:"+91"+orderPhone,notes:orderNotes.trim()||null,...(requestedCoupon?{couponCode:requestedCoupon}:{}),items:cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))});
+      const order={customerName:orderName,customerPhone:"+91"+orderPhone,notes:orderNotes.trim()||null,...(requestedCoupon?{couponCode:requestedCoupon}:{}),items:cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))};
+      const body=JSON.stringify(order);
       // Reuse the same key after a timeout, so retrying cannot create a second order.
       const pendingKey="restaurantos_pending_order_"+qrToken+":"+session.visitId;
       let idempotencyKey=crypto.randomUUID();
@@ -225,8 +205,8 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
         if(pending?.body===body && typeof pending.key==="string")idempotencyKey=pending.key;
         sessionStorage.setItem(pendingKey,JSON.stringify({body,key:idempotencyKey}));
       }catch{/* storage may be unavailable */}
-      const response=await fetch(`${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}/orders`,{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":idempotencyKey,"X-Dining-Session":session.token},body});
-      const payload=await response.json();if(!response.ok||!payload.success){if(response.status===403||response.status===409)void dining.validate();if(response.status===400||response.status===409)refreshMenu();throw new Error(payload.detail||payload.message||"Could not place your order.");}
+      const response=await fetch(`${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}/orders`,{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":idempotencyKey,"X-Dining-Session":session.token},body:JSON.stringify({...order,expectedTotal:total.toFixed(2)})});
+      const payload=await response.json();if(!response.ok||!payload.success){if(response.status===403||response.status===409)void dining.validate();if(response.status===400||response.status===409)refreshMenu();throw new Error(payload.detail||payload.message||(response.status===409?"The menu or dining status changed. Review your cart before retrying.":"Could not place your order."));}
       const placed={orderId:payload.data.orderId,orderNumber:payload.data.orderNumber,totalAmount:Number(payload.data.totalAmount),tableName:payload.data.tableName,status:payload.data.status,createdAt:new Date().toISOString()};
       try{sessionStorage.removeItem(pendingKey);}catch{/* storage unavailable */}
       saveVisit(orderName,orderPhone);setProfileName(orderName);setAuthName(orderName);setAuthPhone(orderPhone);
@@ -249,14 +229,17 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
   },[qrToken]);
   const branding=resolveBranding(menu);
   const jump=(id:string)=>{setActiveCategory(id);setGuestPage("menu");setCategoryOpen(false);document.getElementById("guest-menu")?.scrollIntoView({behavior:"smooth"});};
-  if(!menu)return <main className="min-h-screen bg-neutral-50 px-4 py-8 text-neutral-800"><div className="mx-auto max-w-lg rounded-2xl border border-neutral-200 bg-white p-6 text-center"><p role={error?"alert":"status"} className="text-sm font-medium">{error||"Loading restaurant…"}</p>{error&&<p className="mt-2 text-xs text-neutral-600">Please scan the table QR code again or ask a staff member for help.</p>}</div></main>;
-  return <main className="guest-theme min-h-screen pb-36" style={brandStyle(branding)}>
+  if(!menu)return <main className="min-h-screen bg-neutral-50 px-4 py-8 text-neutral-800"><div className="mx-auto max-w-lg rounded-2xl border border-neutral-200 bg-white p-6 text-center">
+    {menuIssue ? <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/> : <p role="status">Loading restaurant…</p>}
+  </div></main>;
+  return <main className="guest-theme min-h-screen pb-[calc(9rem+env(safe-area-inset-bottom))]" style={brandStyle(branding)}>
     <GuestPageHeader branding={branding} tableName={menu?.tableName}/>
     <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-8">
       {menu&&!trackingId&&(guestPage==="home"||guestPage==="menu")&&<DiningAccessBanner tableName={menu.tableName} joined={!!dining.session} verified={diningVerified} mode={dining.mode} restoring={dining.restoring} status={dining.status} onJoin={()=>{returnToCart.current=false;dining.openDialog();}} onRefresh={()=>void dining.validate()}/>}
+      {menuIssue&&<GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
       {draftNotice&&<div role="status" className="mb-3 flex items-center justify-between gap-2 rounded-xl border bg-[var(--guest-soft)] p-3 text-xs"><span>{draftNotice}</span><button onClick={()=>setDraftNotice("")} aria-label="Dismiss notice"><X size={16}/></button></div>}
       {trackingId?<GuestOrderTracking key={qrToken+":"+trackingId} qrToken={qrToken} orderId={trackingId} onNavigate={navigateGuest} onStatus={status=>{syncTrackedOrder(trackingId,status);if(status.status!=="AWAITING_REVIEW")void diningValidateRef.current();}}/>:<>
-      {loading?<div className="panel py-20 text-center text-sm text-[var(--guest-muted)]">Loading restaurant menu…</div>:error?<div className="panel px-6 py-16 text-center"><div className="mx-auto grid h-14 w-14 place-items-center rounded-[var(--guest-radius)] bg-[var(--guest-error-surface)] text-[var(--guest-danger)]"><Utensils size={22}/></div><h1 className="mt-4 text-xl font-bold">Menu unavailable</h1><p className="mt-2 text-sm text-[var(--guest-muted)]">{error}</p><p className="mt-5 text-xs text-[var(--guest-muted)]">Please ask a staff member for help or scan the table QR code again.</p></div>:menu&&guestPage==="menu"&&<>
+      {menu&&guestPage==="menu"&&<>
         <GuestMenuBrowse branding={branding} locationLabel={menu.tableName} categories={menu.categories} cart={cart} onOpen={setSelectedDish} onChange={change} search={search} onSearch={setSearch} activeCategory={activeCategory} onCategory={setActiveCategory}/>
       </>}
       {menu&&guestPage==="home"&&<GuestMenuHome branding={branding} locationLabel={menu.tableName} items={items} cart={cart} onOpen={setSelectedDish} onChange={change} onExplore={()=>navigateGuest("menu")}/>}
@@ -278,7 +261,8 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
     {selectedDish&&<GuestDishDetails item={selectedDish} quantity={cart[selectedDish.id]??0} onChange={delta=>change(selectedDish.id,delta)} onClose={()=>setSelectedDish(null)}/>}
     {showCart&&menu&&<GuestCart locationLabel={menu.tableName} cartItems={cartItems} cart={cart} total={total} onClose={()=>setShowCart(false)}
       change={change} access={<div className="mt-3"><DiningAccessBanner tableName={menu.tableName} joined={!!dining.session} verified={diningVerified} mode={dining.mode} restoring={dining.restoring} status={dining.status} onJoin={()=>{returnToCart.current=true;setShowCart(false);dining.openDialog();}} onRefresh={()=>void dining.validate()}/></div>} error={orderError}
-      disabled={submitting||!draftReady||dining.restoring||dining.mode===null||!!(activeVisitId&&draft.visitId!==activeVisitId)} onSubmit={()=>void placeOrder()} submitLabel={submitting?"Placing order…":dining.restoring?"Checking dining access…":dining.mode===null?"Refresh dining access":dining.mode==="SECURE"&&!diningVerified?"Verify table to order":dining.status&&dining.status!=="OPEN"?"Check dining status":"Place order · ₹"+total.toFixed(2)}>
+      disabled={!!menuIssue||submitting||!draftReady||dining.restoring||dining.mode===null||!!(activeVisitId&&draft.visitId!==activeVisitId)} onSubmit={()=>void placeOrder()} submitLabel={submitting?"Placing order…":dining.restoring?"Checking dining access…":dining.mode===null?"Refresh dining access":dining.mode==="SECURE"&&!diningVerified?"Verify table to order":dining.status&&dining.status!=="OPEN"?"Check dining status":"Place order · ₹"+total.toFixed(2)}>
+      {menuIssue && <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
       <GuestOffers key={qrToken+":"+(activeVisitId??"")} items={cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))} qrToken={qrToken} subtotal={total} code={requestedCoupon} onChange={setRequestedCoupon} disabled={submitting}/><div className="mt-5 space-y-3"><div className="rounded-xl bg-[var(--guest-soft)] px-4 py-3 text-sm"><p className="font-semibold text-[var(--guest-text)]">{profileName||authName||"Guest checkout"}</p><p className="mt-1 text-xs text-[var(--guest-muted)]">{historyToken?"Verified mobile":"Contact mobile"}: +91 {historyToken?historyPhone:authPhone||"Not added"}</p>{!(profileName||authName)&&<p className="mt-1 text-xs">You will be asked for your name once before ordering.</p>}</div><label className="block"><span className="text-xs font-semibold text-[var(--guest-muted)]">Special instructions (optional)</span><textarea value={orderNotes} onChange={e=>setOrderNotes(e.target.value)} placeholder="Allergies or preparation notes" maxLength={500} rows={2} className="mt-2 w-full rounded-xl border border-[var(--guest-border)] bg-[var(--guest-surface)] px-4 py-3 text-sm outline-none"/></label></div>
     </GuestCart>}
   </main>;

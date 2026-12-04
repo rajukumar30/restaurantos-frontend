@@ -77,7 +77,7 @@ export function GuestCart({
         role="dialog"
         aria-modal="true"
         aria-label="Your cart"
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-[var(--guest-surface)] p-5 sm:rounded-[var(--guest-radius)]"
+        className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-[var(--guest-surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[var(--guest-radius)] sm:pb-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">

@@ -1,5 +1,6 @@
 "use client";
 
+import {guestMenuMatches} from "@/lib/guest-menu";
 import {Check, Clock3, List, Minus, Plus, Search, Utensils, X} from "lucide-react";
 import {GuestBrandDetails, GuestBrandHero} from "@/components/guest-branding";
 import {GuestFeaturedDishCard, GuestMenuDishCard, SoldOutLabel, type GuestDish} from "@/components/guest-dish-card";
@@ -44,10 +45,10 @@ export function GuestMenuHome({branding, locationLabel, cart, onOpen, onChange, 
 
 export function GuestMenuBrowse({branding, locationLabel, cart, onOpen, onChange, categories, search, onSearch, activeCategory, onCategory, selfService = false, readOnly, showHero = true}:
   Dishes & {categories: GuestMenuCategory[]; search: string; onSearch: (value: string) => void; activeCategory: string; onCategory: (id: string) => void; selfService?: boolean; showHero?: boolean}) {
-  const query = search.trim().toLowerCase();
   const sections = categories.filter(category => category.items.length > 0);
-  const results = sections.filter(category => activeCategory === "all" || category.id === activeCategory)
-    .map(category => ({category, dishes: category.items.filter(item => !query || `${item.name} ${item.description ?? ""}`.toLowerCase().includes(query))}))
+  const selectedCategory = sections.some(category => category.id === activeCategory) ? activeCategory : "all";
+  const results = sections.filter(category => selectedCategory === "all" || category.id === selectedCategory)
+    .map(category => ({category, dishes: category.items.filter(item => guestMenuMatches(search, item))}))
     .filter(result => result.dishes.length > 0);
 
   return <>
@@ -60,8 +61,8 @@ export function GuestMenuBrowse({branding, locationLabel, cart, onOpen, onChange
         placeholder="What are you craving?" className="w-full bg-transparent text-sm outline-none"/>
     </label>
     <div className="mb-7 flex gap-2 overflow-x-auto pb-2">
-      {[{id: "all", name: "All dishes"}, ...sections].map(category => <button key={category.id} type="button" onClick={() => onCategory(category.id)}
-        className={`whitespace-nowrap rounded-full font-bold ${category.id === "all" ? "px-4 py-2 text-xs" : "px-5 py-2 text-sm"} ${activeCategory === category.id ? "bg-[var(--guest-accent)] text-[var(--guest-accent-text)]" : "border bg-[var(--guest-surface)]"}`}>{category.name}</button>)}
+      {[{id: "all", name: "All dishes"}, ...sections].map(category => <button key={category.id} type="button" onClick={() => onCategory(category.id)} aria-pressed={selectedCategory === category.id}
+        className={`whitespace-nowrap rounded-full font-bold ${category.id === "all" ? "px-4 py-2 text-xs" : "px-5 py-2 text-sm"} ${selectedCategory === category.id ? "bg-[var(--guest-accent)] text-[var(--guest-accent-text)]" : "border bg-[var(--guest-surface)]"}`}>{category.name}</button>)}
     </div>
     {results.map(({category, dishes}) => <section key={category.id} className="mb-9">
       <div className="mb-4 flex items-center gap-3">
@@ -86,10 +87,10 @@ export function GuestMenuCategories({categories, items, activeCategory, open, on
 }) {
   return <>
     <button type="button" aria-label="Browse categories" onClick={onOpen}
-      className="fixed bottom-[160px] right-4 z-30 flex items-center gap-2 rounded-full bg-[var(--guest-accent)] px-5 py-3 text-sm font-bold text-[var(--guest-accent-text)] shadow-xl"><List size={18}/> Categories</button>
+      className="fixed bottom-[calc(160px+env(safe-area-inset-bottom))] right-4 z-30 flex items-center gap-2 rounded-full bg-[var(--guest-accent)] px-5 py-3 text-sm font-bold text-[var(--guest-accent-text)] shadow-xl"><List size={18}/> Categories</button>
     {open && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--guest-overlay)]" onClick={onClose}>
       <section role="dialog" aria-modal="true" aria-label="Menu categories" onClick={event => event.stopPropagation()}
-        className="max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-[var(--guest-surface)] p-6">
+        className="max-h-[80dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-[var(--guest-surface)] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <div className="mb-5 flex items-center justify-between">
           <h2 className="text-xl font-black">Explore categories</h2>
           <button type="button" aria-label="Close categories" onClick={onClose}><X/></button>
