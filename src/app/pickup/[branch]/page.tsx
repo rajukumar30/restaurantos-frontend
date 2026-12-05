@@ -734,7 +734,9 @@ function PickupGuest({branch}: {branch: string}) {
           }
         }}/> )}
       {initialized && view === "orders" && trackingId && <PickupOrderTracking order={trackedOrder} loading={trackingLoading}
-        stopped={trackingStopped} onBack={() => navigate("orders")} onMenu={() => navigate("menu")}/>}
+        stopped={trackingStopped} receiptEndpoint={pickupApi + "/api/v1" + path + "/receipt-link"}
+        receiptToken={trackedOrder?.id === tracking?.id ? token : previous.find(value => previousOrders[value]?.id === trackingId)}
+        onBack={() => navigate("orders")} onMenu={() => navigate("menu")}/>}
       {initialized && confirmingPayment &&
         <section className="mx-auto grid min-h-[50svh] max-w-md place-content-center px-4 text-center" role="status">
           <div className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl bg-[var(--guest-tint)] text-[var(--guest-primary-link)]">

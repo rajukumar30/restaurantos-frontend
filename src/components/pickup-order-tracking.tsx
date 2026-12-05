@@ -1,5 +1,6 @@
 import {ArrowRight, ChefHat, HandPlatter} from "lucide-react";
 import {GuestOrderStatusCard, GuestOrderTimeline, GuestOrderTrackingLayout} from "@/components/guest-order-tracking-layout";
+import GuestReceiptActions from "@/components/guest-receipt-actions";
 import {pickupIsCollected, pickupMoney, pickupStatus, type PickupOrder} from "@/lib/pickup";
 
 const stages = [
@@ -20,10 +21,12 @@ export function pickupTrackingLabel(order: PickupOrder) {
   return stages[stage].label;
 }
 
-export default function PickupOrderTracking({order, loading, stopped, onBack, onMenu}: {
+export default function PickupOrderTracking({order, loading, stopped, receiptEndpoint, receiptToken, onBack, onMenu}: {
   order?: PickupOrder;
   loading: boolean;
   stopped: boolean;
+  receiptEndpoint: string;
+  receiptToken?: string;
   onBack: () => void;
   onMenu: () => void;
 }) {
@@ -68,6 +71,8 @@ export default function PickupOrderTracking({order, loading, stopped, onBack, on
           <span>Amount paid</span><span>{pickupMoney(order.amountPaise)}</span>
         </p>
       </section>
+      {order.paidAt && receiptToken && <GuestReceiptActions key={order.id} endpoint={receiptEndpoint}
+        token={receiptToken} header="X-Pickup-Token" feedbackReady={pickupIsCollected(order)}/>}
       {stopped && <p role="status" className="mt-3 text-sm text-[var(--guest-muted)]">Updates are temporarily unavailable. Showing the last known status.</p>}
       <button type="button" onClick={onMenu} className="guest-cta mt-5 flex w-full justify-center">
         Back to menu <ArrowRight size={16} aria-hidden/>
