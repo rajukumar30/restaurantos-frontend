@@ -14,9 +14,9 @@ export default function StaffServiceRequests({tenantId,branchId,token,canManage}
  const scope=JSON.stringify([token,tenantId,branchId]),scopeRef=useRef(scope),version=useRef(0);
  const {rows:requests,pending:updating,run}=useOptimisticStatus(scope,confirmedRequests);
  useEffect(()=>{scopeRef.current=scope;setRequests([]);return()=>{scopeRef.current="";version.current++;};},[scope]);
- const load=useCallback(async(resourceId?:string)=>{if(!tenantId||!branchId||!token||scopeRef.current!==scope)return;const current=++version.current;try{const response=await fetch(API+"/api/v1/tenants/"+tenantId+"/service-requests?branchId="+branchId,{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+ const load=useCallback(async()=>{if(!tenantId||!branchId||!token||scopeRef.current!==scope)return;const current=++version.current;try{const response=await fetch(API+"/api/v1/tenants/"+tenantId+"/service-requests?branchId="+branchId,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(10000)});
  if(response.status===404){if(scopeRef.current===scope&&version.current===current)setUnavailableScope(scope);return;}
- const rows=await json(response);if(scopeRef.current===scope&&version.current===current){setUnavailableScope("");setRequests(rows);if(!resourceId)setError("");}}catch(e){if(scopeRef.current===scope&&version.current===current)setError(e instanceof Error?e.message:"Unable to load service requests");}},[tenantId,branchId,token,scope]);
+ const rows=await json(response);if(scopeRef.current===scope&&version.current===current){setUnavailableScope("");setRequests(rows);setError("");}}catch(e){if(scopeRef.current===scope&&version.current===current)setError(e instanceof Error?e.message:"Unable to load service requests");}},[tenantId,branchId,token,scope]);
  useEffect(()=>{void load();},[load]);
  const unavailable=unavailableScope===scope;
  const realtimeStatus=useOrderEvents(unavailable?"":token,tenantId,branchId,load,"service-requests");
@@ -25,7 +25,7 @@ export default function StaffServiceRequests({tenantId,branchId,token,canManage}
   const status=r.status==="REQUESTED"?"ON_THE_WAY":"COMPLETED";
   await run(r,status,async signal=>json(await fetch(API+"/api/v1/tenants/"+tenantId+"/service-requests/"+r.id+"?branchId="+branchId,{method:"PATCH",signal,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({status})})),
    confirmed=>{version.current++;setRequests(rows=>confirmed==="COMPLETED"?rows.filter(row=>row.id!==r.id):rows.map(row=>row.id===r.id&&row.status===r.status?{...row,status:confirmed}:row));},
-   ()=>{void load("mutation");},
+   ()=>{void load();},
    e=>setError("Service request: "+(e instanceof Error?e.message:"Update not confirmed")+". Checking server status."));
  }
  if(unavailable)return null;
