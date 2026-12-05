@@ -7,19 +7,27 @@ import {pickupMoney, pickupRequest} from "@/lib/pickup";
 type Payment = {source: "TABLE" | "PICKUP" | "COUNTER"; id: string; orderReference: string;
   paymentReference: string | null; channel: "CASH" | "ELECTRONIC"; amountPaise: number; confirmedAt: string};
 type Refund = {id: string; paymentId: string; source: Payment["source"]; channel: Payment["channel"];
-  amountPaise: number; status: RefundStatus; reference: string | null};
+  amountPaise: number; status: RefundStatus; reference: string | null; reason: keyof typeof refundReasons};
 type RefundStatus = "REQUESTED" | "PROCESSING" | "COMPLETED" | "FAILED";
 const labels: Record<RefundStatus, string> = {
   REQUESTED: "Requested", PROCESSING: "Processing", COMPLETED: "Completed", FAILED: "Failed",
+};
+const refundReasons = {
+  CUSTOMER_REQUEST: "Customer request", ORDER_ISSUE: "Order issue",
+  DUPLICATE_PAYMENT: "Duplicate payment", OTHER: "Other",
 };
 const fields = [
   ["electronicPaise", "Electronic payments"], ["cashPaise", "Cash payments"],
   ["electronicRefundsPaise", "Electronic refunds"], ["cashRefundsPaise", "Cash refunds"],
 ] as const;
 type Amounts = Record<typeof fields[number][0], number>;
+type UnconfirmedCheckout = {checkoutId: string; gatewayOrderId: string | null; amountPaise: number; submittedAt: string};
+type UnmatchedCapture = {gatewayPaymentId: string; gatewayOrderId: string; amountPaise: number;
+  currency: string; observedAt: string; possibleDuplicate: boolean};
 type Report = {totals: Amounts & {grossPaise: number; discountsPaise: number; pendingRefunds: number; unmatchedCaptures: number};
   observation: (Amounts & {reference: string; recordedAt: string}) | null;
-  payments: Payment[]; refunds: Refund[]; morePayments: boolean; moreRefunds: boolean};
+  payments: Payment[]; refunds: Refund[]; morePayments: boolean; moreRefunds: boolean;
+  unconfirmedCheckouts?: UnconfirmedCheckout[]; moreUnconfirmedCheckouts?: boolean; unmatchedCaptures?: UnmatchedCapture[]};
 
 const button = "inline-flex min-h-10 items-center justify-center rounded-xl border border-[#dce3d8] bg-white px-3 py-2 text-sm font-bold text-[#213d32] disabled:opacity-50";
 const solid = button + " !bg-[#213d32] !text-white";
@@ -37,9 +45,11 @@ function paise(value: FormDataEntryValue | null) {
   return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
 }
 
-export default function BranchCloseout({tenant, branch, token}: {tenant: string; branch: string; token: string}) {
-  const [open, setOpen] = useState(false);
-  return <details className="my-4 rounded-2xl border border-[#dfe4da] bg-white p-4" onToggle={event => setOpen(event.currentTarget.open)}>
+export default function BranchCloseout({tenant, branch, token, initiallyOpen = false}: {
+  tenant: string; branch: string; token: string; initiallyOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  return <details open={open} className="my-4 rounded-2xl border border-[#dfe4da] bg-white p-4" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary className="cursor-pointer text-base font-extrabold">Refunds and shift closeout</summary>
     {open && <CloseoutPanel tenant={tenant} branch={branch} token={token}/>}
   </details>;
@@ -136,6 +146,8 @@ function CloseoutPanel({tenant, branch, token}: {tenant: string; branch: string;
 
   const difference = report?.observation && fields.some(([key]) => report.totals[key] !== report.observation?.[key]);
   const unresolved = report && (report.totals.pendingRefunds > 0 || report.totals.unmatchedCaptures > 0);
+  const unmatched = report?.unmatchedCaptures ?? [];
+  const unconfirmed = report?.unconfirmedCheckouts ?? [];
   return <div className="mt-4 space-y-5">
     <form onSubmit={loadShift} className="flex flex-wrap items-end gap-3">
       <label className="text-xs font-semibold">Shift start<input name="from" type="datetime-local" required defaultValue={windowDates.from} className={input}/></label>
@@ -162,6 +174,39 @@ function CloseoutPanel({tenant, branch, token}: {tenant: string; branch: string;
         </ul>
         {report.observation && <p className="break-all text-xs text-[#56625a]">Compared with {report.observation.reference} · {new Date(report.observation.recordedAt).toLocaleString()}</p>}
       </section>
+      {(unmatched.length > 0 || unconfirmed.length > 0) && <section aria-labelledby="closeout-exceptions" className="space-y-4">
+        <div>
+          <h3 id="closeout-exceptions" className="font-extrabold">Pickup payment exceptions</h3>
+          <p className="mt-1 text-sm text-[#56625a]">Verify the merchant record before asking a guest to pay again.</p>
+        </div>
+        {unmatched.length > 0 && <ul className="divide-y rounded-xl border border-amber-200 bg-amber-50 px-3">
+          {unmatched.map(capture => <li key={capture.gatewayPaymentId} className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+            <div>
+              <p className="font-bold text-amber-900">{capture.possibleDuplicate ? "Possible duplicate capture" : "Unmatched capture"}</p>
+              <p className="break-all">Payment {capture.gatewayPaymentId}</p>
+              <p className="break-all text-xs text-[#56625a]">Gateway order {capture.gatewayOrderId}</p>
+            </div>
+            <div className="text-right">
+              <p className="font-bold">{capture.currency === "INR" ? pickupMoney(capture.amountPaise) : `${capture.amountPaise} ${capture.currency} minor units`}</p>
+              <p className="text-xs text-[#56625a]">{new Date(capture.observedAt).toLocaleString()}</p>
+            </div>
+          </li>)}
+        </ul>}
+        {report.totals.unmatchedCaptures > unmatched.length && unmatched.length > 0 &&
+          <p className="text-xs text-[#56625a]">Showing {unmatched.length} of {report.totals.unmatchedCaptures} captures. Choose a shorter time range to review the rest.</p>}
+        {unconfirmed.length > 0 && <div className="rounded-xl border p-3 text-sm">
+          <h4 className="font-bold">Checkout started · payment unconfirmed</h4>
+          <p className="mt-1 text-xs text-[#56625a]">These checkouts may have been abandoned. They stay outside confirmed sales and the kitchen queue.</p>
+          <ul className="mt-2 divide-y">
+            {unconfirmed.map(checkout => <li key={checkout.checkoutId} className="flex flex-wrap justify-between gap-2 py-2">
+              <span className="break-all">{checkout.gatewayOrderId ?? checkout.checkoutId}</span>
+              <span className="text-right"><b>{pickupMoney(checkout.amountPaise)}</b>
+                <span className="block text-xs text-[#56625a]">{new Date(checkout.submittedAt).toLocaleString()}</span></span>
+            </li>)}
+          </ul>
+          {report.moreUnconfirmedCheckouts && <p className="text-xs text-[#56625a]">Showing the latest {unconfirmed.length} checkouts. Choose a shorter time range to review the rest.</p>}
+        </div>}
+      </section>}
       <details className="rounded-xl border p-3">
         <summary className="cursor-pointer text-sm font-bold">Record merchant and till totals</summary>
         <form onSubmit={event => void submit(event, "observation")} className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -178,6 +223,7 @@ function CloseoutPanel({tenant, branch, token}: {tenant: string; branch: string;
         {!report.refunds.length && <p className="text-sm text-[#56625a]">No refund requests for this shift.</p>}
         {report.refunds.map(refund => <div key={refund.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
           <div><b>{pickupMoney(refund.amountPaise)} · {labels[refund.status]}</b>
+            <p className="text-xs text-[#56625a]">{refundReasons[refund.reason]}</p>
             <p className="break-all text-xs text-[#56625a]">{refund.reference ?? refund.id}</p></div>
           {["REQUESTED", "PROCESSING"].includes(refund.status) && <button className={button} disabled={busy}
             onClick={() => {setSelectedPayment(null); setSelectedRefund(refund);}}>Update refund</button>}

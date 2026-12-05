@@ -101,7 +101,8 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
  const resolvedRole=staffRole(roles);
  const selfService=serviceType==="SELF_SERVICE_DINE_IN";
  const canPickup=features.has("GUEST_ORDERING")&&access.permissions.includes("kitchen:operate");
- const home=selfService?"/staff/pickup":roleHome(resolvedRole);
+ const canCloseout=roles.some(role=>["CASHIER","MANAGER","OWNER"].includes(role))&&access.permissions.includes("payments:read");
+ const home=selfService?(canPickup&&(!canCloseout||resolvedRole!=="CASHIER")?"/staff/pickup":"/staff/pickup-payments"):roleHome(resolvedRole);
  const roleFeature=resolvedRole==="KITCHEN"?"KITCHEN_DISPLAY":resolvedRole==="WAITER"?"WAITER_DASHBOARD":null;
  const roleDisabled=!selfService&&!!roleFeature&&!features.has(roleFeature);
  const manager=resolvedRole==="MANAGER";
@@ -125,17 +126,20 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
   ...(cashier&&access.permissions.includes("payments:read")?[
    {href:"/staff/operations/cashier-orders",label:"Billing queue",icon:ClipboardList}]:[])
  ];
- const links=selfService?(canPickup?[{href:"/staff/pickup",label:"Pickup orders",icon:ChefHat}]:[]):[{href:home,label:resolvedRole==="KITCHEN"?"Kitchen display":resolvedRole==="WAITER"?"Table service":resolvedRole==="CASHIER"?"Cashier overview":"Dashboard",icon:resolvedRole==="KITCHEN"?ChefHat:resolvedRole==="WAITER"?UtensilsCrossed:resolvedRole==="CASHIER"?Wallet:LayoutDashboard},
+ const links=selfService?[
+  ...(canPickup?[{href:"/staff/pickup",label:"Pickup orders",icon:ChefHat}]:[]),
+  ...(canCloseout?[{href:"/staff/pickup-payments",label:"Self-service payments",icon:Wallet}]:[])
+ ]:[{href:home,label:resolvedRole==="KITCHEN"?"Kitchen display":resolvedRole==="WAITER"?"Table service":resolvedRole==="CASHIER"?"Cashier overview":"Dashboard",icon:resolvedRole==="KITCHEN"?ChefHat:resolvedRole==="WAITER"?UtensilsCrossed:resolvedRole==="CASHIER"?Wallet:LayoutDashboard},
  ...navigation.slice(1).filter(item=>item.href!==home&&allowed(item.href)),...extra].filter(item=>featureAllowed(item.href)).filter((item,index,items)=>items.findIndex(other=>other.href===item.href||other.label===item.label)===index);
  const current=pathname==="/staff"||pathname==="/staff/"?home:pathname;
  const title=links.find(item=>item.href===current)?.label||"Staff workspace";
  const role=manager?"Manager":resolvedRole==="KITCHEN"?"Kitchen staff":resolvedRole==="WAITER"?"Waiter":resolvedRole==="CASHIER"?"Cashier":"Staff";
- useEffect(()=>{if(loading||error||roleDisabled)return;if(pathname==="/staff/dashboard"||pathname==="/staff"||pathname==="/staff/"||selfService&&canPickup&&pathname===roleHome(resolvedRole)){router.replace(home);}},[loading,error,roleDisabled,pathname,home,router,selfService,canPickup,resolvedRole]);
+ useEffect(()=>{if(loading||error||roleDisabled||selfService&&!(canPickup||canCloseout))return;if(pathname==="/staff/dashboard"||pathname==="/staff"||pathname==="/staff/"||selfService&&pathname===roleHome(resolvedRole)){router.replace(home);}},[loading,error,roleDisabled,pathname,home,router,selfService,canPickup,canCloseout,resolvedRole]);
  function logout(){endWorkspaceSession();router.replace("/login");}
  if(loading||!featuresReady&&!error)return <main className="grid min-h-screen place-items-center text-sm text-[#77796f]"><div className="text-center"><p className="font-semibold">Opening staff workspace…</p>{showSlowMessage&&<><p className="mt-2 text-xs text-[#77796f]">Still connecting securely to your restaurant. Please keep this page open.</p></>}</div></main>;
  if(error)return <main className="grid min-h-screen place-items-center bg-[#f7f7f4] p-6"><div className="max-w-md rounded-2xl border bg-white p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-[#e7764c]"/><h1 className="font-bold">Staff access unavailable</h1><p className="mt-2 text-sm text-[#77796f]">{error}</p><div className="mt-5 flex justify-center gap-2"><button className="rounded-xl border px-4 py-2" onClick={()=>{setLoading(true);setError("");setRetry(n=>n+1);}}>Retry</button><button className="rounded-xl bg-[#1b241f] px-4 py-2 text-white" onClick={logout}>Return to login</button></div></div></main>;
  if(roleDisabled)return <main className="grid min-h-screen place-items-center bg-[#f7f7f4] p-6"><div className="max-w-md rounded-2xl border bg-white p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-[#e7764c]"/><h1 className="text-lg font-bold">Account access disabled</h1><p className="mt-2 text-sm text-[#77796f]">Your {resolvedRole==="KITCHEN"?"Kitchen":"Waiter"} feature is not included in the restaurant&apos;s active plan. Contact your restaurant administrator.</p><button onClick={logout} className="mt-5 rounded-xl bg-[#1b241f] px-5 py-3 text-sm text-white">Return to login</button></div></main>;
- if(selfService&&!canPickup)return <main className="grid min-h-screen place-items-center p-6"><div className="text-center"><p className="font-semibold">This account cannot manage self-service orders.</p><button type="button" onClick={logout} className="mt-3 underline">Sign out</button></div></main>;
+ if(selfService&&!canPickup&&!canCloseout)return <main className="grid min-h-screen place-items-center p-6"><div className="text-center"><p className="font-semibold">This account has no self-service workspace access.</p><button type="button" onClick={logout} className="mt-3 underline">Sign out</button></div></main>;
  if(!["/staff/dashboard","/staff","/staff/"].includes(pathname)&&!links.some(item=>item.href===current))return <main className="grid min-h-screen place-items-center p-6"><div className="text-center"><ShieldCheck className="mx-auto mb-3"/><p className="font-semibold">This page is not available for your role.</p><Link className="mt-3 inline-block text-[#d36a45]" href={home}>Go to dashboard</Link></div></main>;
  return <div className="min-h-screen bg-[#f7f7f4] text-[#20241f] lg:flex">
  {open&&<button aria-label="Close navigation" className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={()=>setOpen(false)}/>}
