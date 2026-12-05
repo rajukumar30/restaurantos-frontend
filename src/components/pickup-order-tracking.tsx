@@ -60,6 +60,9 @@ export default function PickupOrderTracking({order, loading, stopped, onBack, on
             <p className="shrink-0 font-semibold tabular-nums">{pickupMoney(item.quantity * item.unitPricePaise)}</p>
           </li>)}
         </ul>
+        {!!order.discountPaise && <p className="flex justify-between gap-3 border-t pt-3 text-sm">
+          <span>Promo code {order.couponCode}</span><span>−{pickupMoney(order.discountPaise)}</span>
+        </p>}
         {order.notes && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--guest-muted)]">{order.notes}</p>}
         <p className="mt-3 flex justify-between gap-3 border-t pt-3 text-sm font-bold">
           <span>Amount paid</span><span>{pickupMoney(order.amountPaise)}</span>

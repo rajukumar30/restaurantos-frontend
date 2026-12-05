@@ -19,13 +19,13 @@ import {GuestDishDetails, GuestMenuBrowse, GuestMenuCategories, GuestMenuHome, t
 import {readGuestDraft} from "@/lib/guest-cart-draft";
 import {guestViewFromUrl, trackingOrderFromUrl, type GuestView} from "@/lib/guest-routes";
 import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
-import {PickupError, pickupApi, pickupIsCollected, pickupMoney, pickupRequest, pickupTrackingRequest, type PickupOrder} from "@/lib/pickup";
+import {PickupError, pickupApi, pickupIsCollected, pickupMoney, pickupRequest, pickupTrackingRequest, type PickupOrder, type PickupQuote} from "@/lib/pickup";
 import {razorpayLoader, supportedUpiApps, type CustomUpiCheckout, type UpiAppCode} from "@/lib/pickup-upi";
 
 type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
 type Choice = {itemId: string; quantity: number};
 type Checkout = {keyId: string; gatewayOrderId: string; amountPaise: number; paid: boolean};
-type Session = {token: string; items: Choice[]; notes?: string; confirmationPending?: boolean};
+type Session = {token: string; items: Choice[]; notes?: string; confirmationPending?: boolean; quote?: PickupQuote};
 type SavedOrders = {session: Session | null; previous: string[]};
 const orderToken = /^[a-f0-9]{64}$/;
 type PickupView = GuestView | "payment";
@@ -83,6 +83,10 @@ function PickupGuest({branch}: {branch: string}) {
   const [editingContact, setEditingContact] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [notes, setNotes] = useState("");
+  const [couponInput, setCouponInput] = useState("");
+  const [pricedCoupon, setPricedCoupon] = useState<{cart: string; quote: PickupQuote} | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponError, setCouponError] = useState("");
   const [checkoutTotal, setCheckoutTotal] = useState<number | null>(null);
   const view = requestedView === "payment" && (tracking?.paidAt || awaitingConfirmation) ? "orders" : requestedView;
   const [activeCategory, setActiveCategory] = useState("all");
@@ -330,6 +334,12 @@ function PickupGuest({branch}: {branch: string}) {
   const cartItems = items.filter(item => visibleCart[item.id] > 0);
   const count = cartItems.reduce((quantity, item) => quantity + cart[item.id], 0);
   const total = guestCartTotalPaise(cart, cartItems);
+  const quoteKey = JSON.stringify([contact?.phone, historyAuth.session?.accessToken ?? null,
+    cartItems.map(item => [item.id, cart[item.id], item.price]).sort((a,b) => String(a[0]).localeCompare(String(b[0])))]);
+  const activeQuote = pricedCoupon?.cart === quoteKey ? pricedCoupon.quote : null;
+  const couponNeedsReview = !session && !!pricedCoupon && !activeQuote;
+  const displayedDiscount = tracking?.discountPaise ?? session?.quote?.discountPaise ?? activeQuote?.discountPaise ?? 0;
+  const displayedCode = tracking?.couponCode ?? session?.quote?.couponCode ?? activeQuote?.couponCode;
   const selectedDish = items.find(item => item.id === dishId);
   const branding = resolveBranding(menu);
   const browsing = view === "home" || view === "menu";
@@ -393,12 +403,49 @@ function PickupGuest({branch}: {branch: string}) {
     } catch { /* Profile remains available in this tab. */ }
   }
 
+  async function applyCoupon() {
+    if (!contact || session || !count || busy || couponBusy || menuIssue) return;
+    const code = couponInput.trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,40}$/.test(code)) {
+      setCouponError("Enter a valid promo code.");
+      return;
+    }
+    const historySession = historyAuth.session?.phone === contact.phone ? historyAuth.session : null;
+    setCouponBusy(true);
+    setCouponError("");
+    setError("");
+    try {
+      const quote = await pickupRequest<PickupQuote>(path + "/quote", {
+        method: "POST",
+        headers: {"Content-Type": "application/json",
+          ...(historySession ? {Authorization: "Bearer " + historySession.accessToken} : {})},
+        body: JSON.stringify({items: cartItems.map(item => ({itemId: item.id, quantity: cart[item.id]})),
+          guestPhone: contact.phone, couponCode: code}),
+      });
+      setPricedCoupon({cart: quoteKey, quote});
+      setCouponInput(code);
+    } catch (reason) {
+      if (reason instanceof PickupError && reason.status === 401) historyAuth.setSession(null);
+      setCouponError(reason instanceof Error ? reason.message : "Could not apply the promo code.");
+    } finally {
+      setCouponBusy(false);
+    }
+  }
+
+  function removeCoupon() {
+    setCouponInput("");
+    setPricedCoupon(null);
+    setCouponError("");
+    setError("");
+  }
+
   async function preparePayment() {
-    if (!contact || menuIssue) return null;
-    const shownAmount = tracking?.amountPaise ?? checkoutTotal ?? total;
+    if (!contact || menuIssue || couponNeedsReview || couponBusy) return null;
+    const shownAmount = tracking?.amountPaise ?? checkoutTotal ?? session?.quote?.amountPaise ?? activeQuote?.amountPaise ?? total;
     const next = session ?? {
       token: Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join(""),
       items: cartItems.map(item => ({itemId: item.id, quantity: cart[item.id]})),
+      quote: activeQuote ?? undefined,
     };
     if (!next.items.length) return null;
     const historySession = historyAuth.session?.phone === contact.phone ? historyAuth.session : null;
@@ -409,7 +456,8 @@ function PickupGuest({branch}: {branch: string}) {
         headers: {"Content-Type": "application/json", "X-Pickup-Token": next.token,
           ...(historySession ? {Authorization: "Bearer " + historySession.accessToken} : {})},
         body: JSON.stringify({items: next.items, guestName: contact.name, guestPhone: contact.phone, notes: notes.trim() || null,
-          ...(shownAmount > 0 ? {expectedAmountPaise: shownAmount} : {})}),
+          ...(shownAmount > 0 ? {expectedAmountPaise: shownAmount} : {}),
+          ...(next.quote?.couponCode ? {couponCode: next.quote.couponCode} : {})}),
       });
       if (checkout.paid) {
         verifyPayment(next.token);
@@ -425,15 +473,21 @@ function PickupGuest({branch}: {branch: string}) {
     } catch (e) {
       if (historySession && e instanceof PickupError && e.status === 401) {
         historyAuth.setSession(null);
+        if (!session) save(null);
         throw new Error("Your history sign-in expired. Verify again from Account or retry checkout as a guest.");
       }
       if (e instanceof PickupError && [400, 403, 404, 409, 423].includes(e.status)) {
         refreshMenu();
-        if (e.status === 409 && !session) {
+        if (!session) {
           save(null);
           setCheckoutTotal(null);
-          navigate("menu");
-          throw new Error("The menu changed. Review your cart before continuing.");
+          if (next.quote?.couponCode) {
+            setPricedCoupon(current => current ? {...current, cart: ""} : null);
+            setCouponError(e.message);
+          } else if (e.status === 409) {
+            navigate("menu");
+            throw new Error("The menu changed. Review your cart before continuing.");
+          }
         }
       }
       throw e;
@@ -575,6 +629,7 @@ function PickupGuest({branch}: {branch: string}) {
     if (tracking) setPreviousOrders(current => ({...current, [session.token]: tracking}));
     save(null, prior);
     setTracking(null);
+    removeCoupon();
     setTrackingError("");
     setError("");
     setPaymentNotice("");
@@ -602,7 +657,7 @@ function PickupGuest({branch}: {branch: string}) {
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
     selfService: true, readOnly: cartLocked,
   };
-  const paymentTotal = tracking?.amountPaise ?? checkoutTotal ?? (count > 0 ? total : null);
+  const paymentTotal = tracking?.amountPaise ?? checkoutTotal ?? session?.quote?.amountPaise ?? activeQuote?.amountPaise ?? (count > 0 ? total : null);
   function backToCart() {
     navigate("menu");
     if (count > 0) setShowCart(true);
@@ -643,7 +698,25 @@ function PickupGuest({branch}: {branch: string}) {
         onContinue={details => {saveProfile(details); setEditingContact(false);}}/> :
         <PickupPayment items={paymentItems} total={paymentTotal}
         busy={busy}
-        canPay={!!menu && !menuIssue && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
+        canPay={!!menu && !menuIssue && !couponNeedsReview && !couponBusy && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
+        couponSummary={displayedDiscount > 0 && <p className="flex justify-between gap-3 text-sm">
+          <span>Promo code {displayedCode}</span><strong>−{pickupMoney(displayedDiscount)}</strong>
+        </p>}
+        couponForm={!session && count > 0 && <form className="panel mb-4 p-4" onSubmit={event => {event.preventDefault(); void applyCoupon();}}>
+          <label className="text-sm font-semibold" htmlFor="pickup-promo-code">Promo code</label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <input id="pickup-promo-code" value={couponInput} disabled={busy || couponBusy}
+              maxLength={40} autoComplete="off" autoCapitalize="characters"
+              onChange={event => setCouponInput(event.target.value)}
+              className="min-h-11 min-w-0 flex-1 rounded-xl border bg-[var(--guest-surface)] px-3 text-sm"/>
+            <button type="submit" className="ghost-button" disabled={busy || couponBusy || !!menuIssue}>
+              {couponBusy ? "Checking…" : "Apply"}</button>
+            {pricedCoupon && <button type="button" className="ghost-button" disabled={busy || couponBusy} onClick={removeCoupon}>Remove</button>}
+          </div>
+          {couponError ? <p role="alert" className="mt-2 text-sm text-[var(--guest-danger)]">{couponError}</p> :
+            couponNeedsReview ? <p role="status" className="mt-2 text-sm">Apply the code again or remove it to continue.</p> :
+            activeQuote ? <p role="status" className="mt-2 text-sm">Promo code {activeQuote.couponCode} applied.</p> : null}
+        </form>}
         error={error} notice={paymentNotice} onBack={backToCart}
         onContinue={method => void pay(method)} upiState={upiState} openingUpi={openingUpi}
         onEditContact={() => setEditingContact(true)}
@@ -690,6 +763,7 @@ function PickupGuest({branch}: {branch: string}) {
                 <span className="max-w-[55%] text-right text-xs font-semibold text-[var(--guest-muted)] sm:text-sm">{pickupMoney(item.unitPricePaise * item.quantity)}</span>
               </li>)}
             </ul>
+            {!!tracking.discountPaise && <p className="mt-3 text-sm">Promo code {tracking.couponCode} · −{pickupMoney(tracking.discountPaise)}</p>}
             <p className="mt-4 font-bold">Total {pickupMoney(tracking.amountPaise)}</p>
           </>}
           {!paid && <p className="mt-3 text-sm text-[var(--guest-muted)]">{paymentNotice ? paymentNotice + " " : ""}The kitchen receives your order after payment is confirmed.</p>}

@@ -111,6 +111,8 @@ type Props = {
   total: number | null;
   busy: boolean;
   canPay: boolean;
+  couponForm?: React.ReactNode;
+  couponSummary?: React.ReactNode;
   error: string;
   notice: string;
   upiState: UpiState;
@@ -124,7 +126,7 @@ type Props = {
 };
 
 export default function PickupPayment({
-  items, total, busy, canPay, error, notice, onBack, onContinue,
+  items, total, busy, canPay, error, notice, onBack, onContinue, couponForm, couponSummary,
   upiState, openingUpi, onEditContact, onSelectApp, onUpiApp, onCancelUpi,
 }: Props) {
   const [app, setApp] = useState<UpiAppCode | null>(null);
@@ -153,7 +155,8 @@ export default function PickupPayment({
   }
 
   return <GuestPaymentLayout items={items} total={total} title={app ? "Complete payment" : "Checkout"}
-    emptyMessage="Add items from the menu to continue." busy={busy} onBack={app ? () => selectApp(null) : onBack}>
+    emptyMessage="Add items from the menu to continue." summary={couponSummary} busy={busy} onBack={app ? () => selectApp(null) : onBack}>
+    {!app && couponForm}
     {app ? <div className="space-y-3">
       <section className={surface + " px-5 py-6 text-center sm:px-7 sm:py-8"} aria-labelledby="upi-handoff-title">
         <div className="mb-4 flex justify-center"><AppMark code={app}/></div>
