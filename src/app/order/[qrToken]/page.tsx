@@ -1,0 +1,245 @@
+"use client";
+
+import GuestMenuRetry from "@/components/guest-menu-retry";
+import {guestCartTotalPaise, retainPublishedDishes} from "@/lib/guest-menu";
+import {useGuestMenu} from "@/lib/use-guest-menu";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import {useGuestMenuEvents} from "@/lib/realtime/use-guest-menu-events";
+import {useGuestOrderEvents} from "@/lib/realtime/use-guest-order-events";
+import { Utensils, ShoppingBag, X } from "lucide-react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import GuestService from "@/components/guest-service";
+import {type Branding,resolveBranding,brandStyle} from "@/lib/guest-branding";
+import {GuestPageHeader} from "@/components/guest-branding";
+import type {GuestDish} from "@/components/guest-dish-card";
+import {GuestDishDetails,GuestMenuBrowse,GuestMenuCategories,GuestMenuHome,type GuestMenuCategory} from "@/components/guest-menu-views";
+import VerifiedGuestHistory, {useVerifiedGuestSession} from "@/components/verified-guest-history";
+import GuestBottomNav from "@/components/guest-bottom-nav";
+import {type GuestView,guestViewFromUrl,guestViewHref,guestTrackingHref,trackingOrderFromUrl} from "@/lib/guest-routes";
+import GuestOrderLink from "@/components/guest-order-link";
+import GuestOrderTracking,{type OrderStatus} from "@/components/guest-order-tracking";
+import {GuestPageTitle,GuestProfile} from "@/components/guest-profile";
+import GuestCheckout from "@/components/guest-checkout";
+import {GuestCart,GuestCartBar} from "@/components/guest-cart";
+import GuestOffers from "@/components/guest-offers";
+import {useDiningSession,DiningCodeDialog,DiningAccessBanner} from "@/components/dining-session";
+import {emptyGuestDraft,readGuestDraft,attachGuestDraft,type GuestDraft} from "@/lib/guest-cart-draft";
+
+const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
+type Item=GuestDish;
+type Menu={branchId?:string;tableId:string;tableName:string;branchName:string;restaurantName:string;categories:GuestMenuCategory[];slogan?:string;logoUrl?:string;bannerUrl?:string;theme?:string;branding?:Branding};
+
+export default function GuestOrderPage(){
+  const params=useParams<{qrToken:string}>();
+  return <GuestWorkspace key={params.qrToken} qrToken={params.qrToken}/>;
+}
+function GuestWorkspace({qrToken}:{qrToken:string}){
+  const dining=useDiningSession(qrToken);
+  const {menu,loading,issue:menuIssue,refresh:refreshMenu}=useGuestMenu<Menu>(
+    `${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}`);
+  const [draft,setDraft]=useState<GuestDraft>(emptyGuestDraft);
+  const [draftReady,setDraftReady]=useState(false);
+  const [requestedCoupon,setRequestedCoupon]=useState("");
+  const [draftNotice,setDraftNotice]=useState("");
+  const cart=draft.cart;
+  const orderNotes=draft.notes;
+  const setCart=useCallback((update:Record<string,number>|((current:Record<string,number>)=>Record<string,number>))=>setDraft(current=>({...current,cart:typeof update==="function"?update(current.cart):update,updatedAt:Date.now()})),[]);
+  const setOrderNotes=(notes:string)=>setDraft(current=>({...current,notes,updatedAt:Date.now()}));
+  const returnToCart=useRef(false);
+  const draftKey="krlio_guest_cart_"+qrToken;
+  useEffect(()=>{try{setDraft(readGuestDraft(sessionStorage.getItem(draftKey),Date.now()));}catch{/* unavailable storage */}setDraftReady(true);},[draftKey]);
+  const activeVisitId=dining.session?.visitId??null;
+  const diningVerified=!!dining.session&&dining.session.verified!==false;
+  useEffect(()=>{if(!draftReady||!activeVisitId||draft.visitId===activeVisitId)return;if(draft.visitId&&Object.values(draft.cart).some(n=>n>0))setDraftNotice("Your previous dining visit ended. Start a fresh cart for this visit.");setDraft(current=>attachGuestDraft(current,activeVisitId,Date.now()));},[draftReady,activeVisitId,draft.visitId,draft.cart]);
+  useEffect(()=>{if(!draftReady||(activeVisitId&&draft.visitId!==activeVisitId))return;try{if(Object.values(draft.cart).some(n=>n>0)||draft.notes)sessionStorage.setItem(draftKey,JSON.stringify(draft));else sessionStorage.removeItem(draftKey);}catch{/* browser storage unavailable */}},[draft,draftReady,draftKey,activeVisitId]);
+  const [dishSelection,setSelectedDish]=useState<Item|null>(null);
+  const [search,setSearch]=useState("");
+  const [activeCategory,setActiveCategory]=useState("all");
+  const [categoryOpen,setCategoryOpen]=useState(false);
+  const [authOpen,setAuthOpen]=useState(false);
+  const [authPhone,setAuthPhone]=useState("");
+  const [authName,setAuthName]=useState("");
+  const [profileName,setProfileName]=useState("");
+  const [authError,setAuthError]=useState("");
+  const [showCart,setShowCart]=useState(false);
+
+  const [submitting,setSubmitting]=useState(false);
+  const submittingRef=useRef(false);
+  const [orderError,setOrderError]=useState("");
+  const [receipt,setReceipt]=useState<{orderId:string;orderNumber:string;totalAmount:number;tableName:string;status:string}|null>(null);
+  const [trackingError,setTrackingError]=useState("");
+  const [guestPage,setGuestPage]=useState<GuestView>("home");
+  const [trackingId,setTrackingId]=useState<string|null>(null);
+  const [guestOrders,setGuestOrders]=useState<{orderId:string;orderNumber:string;totalAmount:number;tableName:string;status:string;createdAt:string}[]>([]);
+  const historyEndpoint=`${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}/customer`;
+  const historyAuth=useVerifiedGuestSession(historyEndpoint);
+  const lastOrdersRefresh=useRef(0);
+  const visibleOrders=guestOrders;
+
+  useGuestMenuEvents(qrToken,menu?.branchId||"",refreshMenu);
+
+  const diningValidateRef=useRef(dining.validate);diningValidateRef.current=dining.validate;
+  const receiptOrderId=receipt?.orderId??"";
+  useEffect(()=>{setRequestedCoupon("");},[qrToken,activeVisitId]);
+  const refreshReceiptStatus=useCallback(async()=>{
+    if(!receiptOrderId||!qrToken)return;
+    try{
+      const response=await fetch(`${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}/orders/${encodeURIComponent(receiptOrderId)}`,{cache:"no-store"});
+      if(!response.ok)throw new Error("Status updates are temporarily unavailable.");
+      const payload=await response.json();
+      if(!payload.success)throw new Error(payload.message??"Unable to check order status.");
+      setReceipt(current=>current&&current.orderId===receiptOrderId?{...current,status:payload.data.status}:current);
+      setTrackingError("");
+      if(payload.data.status!=="AWAITING_REVIEW")void diningValidateRef.current();
+    }catch(e){setTrackingError(e instanceof Error?e.message:"Unable to check order status.");}
+  },[receiptOrderId,qrToken]);
+  useEffect(()=>{void refreshReceiptStatus();},[refreshReceiptStatus]);
+  useGuestOrderEvents(qrToken,receiptOrderId,()=>{void refreshReceiptStatus();});
+
+  const items=useMemo(()=>menu?.categories.flatMap(category=>category.items)??[],[menu]);
+  useEffect(()=>{if(!menu||!draftReady)return;setDraft(current=>{const retained=retainPublishedDishes(current.cart,items);return retained===current.cart?current:{...current,cart:retained,updatedAt:Date.now()};});},[menu,items,draftReady]);
+  const cartItems=items.filter(item=>(cart[item.id]??0)>0);
+  const selectedDish=dishSelection?items.find(item=>item.id===dishSelection.id)??null:null;
+  const cartBlocked=cartItems.some(item=>item.available===false);
+  const count=cartItems.reduce((sum,item)=>sum+(cart[item.id]??0),0);
+  const total=guestCartTotalPaise(cart,cartItems)/100;
+  function change(itemId:string,delta:number){if(!draftReady||(activeVisitId&&draft.visitId!==activeVisitId))return;if(delta>0&&(menuIssue||!items.some(item=>item.id===itemId&&item.available!==false)))return;setCart(current=>({...current,[itemId]:Math.min(20,Math.max(0,(current[itemId]??0)+delta))}));}
+
+  useEffect(()=>{const read=()=>{const page=guestViewFromUrl(window.location.search,window.location.hash);const tracking=trackingOrderFromUrl(window.location.search);setTrackingId(tracking);setGuestPage(page);setCategoryOpen(false);setReceipt(null);setShowCart(false);setAuthOpen(false);setSelectedDish(null);};read();window.addEventListener("popstate",read);return()=>window.removeEventListener("popstate",read);},[qrToken]);
+  useEffect(()=>{try{const saved=localStorage.getItem("restaurantos_guest_orders_"+qrToken);if(saved)setGuestOrders(JSON.parse(saved));}catch{/* ignore */}},[qrToken]);
+  useEffect(()=>{
+    if(guestPage!=="orders"||trackingId||!qrToken||guestOrders.length===0||Date.now()-lastOrdersRefresh.current<30000)return;
+    let cancelled=false;const controller=new AbortController();
+    async function refreshSavedOrders(){
+      const candidates=guestOrders.slice(0,20);const updated:typeof guestOrders=[];
+      for(let i=0;i<candidates.length&&!cancelled;i+=4){updated.push(...await Promise.all(candidates.slice(i,i+4).map(async order=>{
+        try{
+          const response=await fetch(`${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}/orders/${encodeURIComponent(order.orderId)}`,{cache:"no-store",signal:controller.signal});
+          if(!response.ok)return order;
+          const payload=await response.json();
+          return payload.success?{...order,status:payload.data.status}:order;
+        }catch{return order;}
+      })));}
+      if(cancelled)return;lastOrdersRefresh.current=Date.now();
+      setGuestOrders(current=>{
+        const byId=new Map(updated.map(o=>[o.orderId,o.status]));
+        const merged=current.map(o=>byId.has(o.orderId)?{...o,status:byId.get(o.orderId)!}:o);
+        try{localStorage.setItem("restaurantos_guest_orders_"+qrToken,JSON.stringify(merged));}catch{/* storage unavailable */}
+        return merged;
+      });
+    }
+    refreshSavedOrders();return()=>{cancelled=true;controller.abort();};
+  },[guestPage,trackingId,qrToken]);
+  useEffect(()=>{
+    try{
+      const saved=sessionStorage.getItem("restaurantos_guest_visit_"+qrToken);
+      if(saved){const data=JSON.parse(saved);const now=Date.now();
+        if(data.startedAt&&data.lastActivity&&now-data.lastActivity<4*60*60*1000&&now-data.startedAt<8*60*60*1000){
+          if(typeof data.name==="string"){setAuthName(data.name);setProfileName(data.name);}
+          if(typeof data.phone==="string")setAuthPhone(data.phone);
+          return;
+        }
+        sessionStorage.removeItem("restaurantos_guest_visit_"+qrToken);
+      }
+    }catch{/* storage unavailable */}
+    try{const saved=localStorage.getItem("restaurantos_guest_profile_"+qrToken);
+      if(saved){const data=JSON.parse(saved);if(typeof data.name==="string"){setProfileName(data.name);setAuthName(data.name);}if(typeof data.phone==="string")setAuthPhone(data.phone);}
+    }catch{/* storage unavailable */}
+  },[qrToken]);
+  const VISIT_MAX_MS=8*60*60*1000;
+  function saveVisit(name:string,phone:string){
+    try{const key="restaurantos_guest_visit_"+qrToken;const now=Date.now();const old=JSON.parse(sessionStorage.getItem(key)||"null");const startedAt=old?.phone===phone&&old?.startedAt&&now-old.startedAt<VISIT_MAX_MS?old.startedAt:now;sessionStorage.setItem(key,JSON.stringify({name,phone,startedAt,lastActivity:now}));}catch{/* storage unavailable */}
+  }
+  function saveGuestDetails(){
+    const name=authName.trim();const phone=authPhone;
+    if(name.length<2){setAuthError("Please enter your full name.");return;}
+    if(!/^[6-9][0-9]{9}$/.test(phone)){setAuthError("Enter a valid 10-digit Indian mobile number.");return;}
+    saveVisit(name,phone);setProfileName(name);setAuthName(name);setAuthPhone(phone);
+    try{localStorage.setItem("restaurantos_guest_profile_"+qrToken,JSON.stringify({name,phone}));}catch{/* storage unavailable */}
+    setAuthError("");setAuthOpen(false);if(count>0)setShowCart(true);
+  }
+  async function placeOrder(){
+    if(!menu||menuIssue||!count||submittingRef.current||!draftReady||dining.restoring)return;
+    if(dining.mode===null){setOrderError("Could not confirm ordering settings. Refresh dining access and try again.");void dining.validate();return;}
+    if(dining.mode==="SECURE"&&!diningVerified){returnToCart.current=true;setShowCart(false);dining.openDialog();return;}
+    if(dining.session&&draft.visitId!==dining.session.visitId){setOrderError("Your dining visit changed. Review your cart before ordering.");return;}
+    if(dining.status&&dining.status!=="OPEN"){setOrderError("This bill is being settled. Ask staff before placing another order.");void dining.validate();return;}
+    if(cartBlocked){setOrderError("Remove sold-out dishes before placing your order.");return;}
+    const orderName=(profileName||authName).trim();
+    const orderPhone=authPhone;
+    if(orderName.length<2||!/^[6-9][0-9]{9}$/.test(orderPhone)){setShowCart(false);setAuthName(orderName);setAuthPhone(orderPhone);setAuthError(orderName.length<2?"Please enter your name once to complete your profile.":"Enter a valid mobile number.");setAuthOpen(true);return;}
+    submittingRef.current=true;setSubmitting(true);setOrderError("");
+    try{
+      const session=dining.session??await dining.join(null);
+      if(draft.visitId&&draft.visitId!==session.visitId){setDraft(current=>attachGuestDraft(current,session.visitId,Date.now()));setDraftNotice("Previous dining visit ended. Start a fresh cart for this visit.");throw Error("Your dining visit changed. No order was placed.");}
+      setDraft(current=>attachGuestDraft(current,session.visitId,Date.now()));
+      const order={customerName:orderName,customerPhone:"+91"+orderPhone,notes:orderNotes.trim()||null,...(requestedCoupon?{couponCode:requestedCoupon}:{}),items:cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))};
+      const body=JSON.stringify(order);
+      // Reuse the same key after a timeout, so retrying cannot create a second order.
+      const pendingKey="restaurantos_pending_order_"+qrToken+":"+session.visitId;
+      let idempotencyKey=crypto.randomUUID();
+      try{
+        const pending=JSON.parse(sessionStorage.getItem(pendingKey)||"null");
+        if(pending?.body===body && typeof pending.key==="string")idempotencyKey=pending.key;
+        sessionStorage.setItem(pendingKey,JSON.stringify({body,key:idempotencyKey}));
+      }catch{/* storage may be unavailable */}
+      const response=await fetch(`${API}/api/v1/public/qr/${encodeURIComponent(qrToken)}/orders`,{method:"POST",headers:{"Content-Type":"application/json","Idempotency-Key":idempotencyKey,"X-Dining-Session":session.token},body:JSON.stringify({...order,expectedTotal:total.toFixed(2)})});
+      const payload=await response.json();if(!response.ok||!payload.success){if(response.status===403||response.status===409)void dining.validate();if(response.status===400||response.status===409)refreshMenu();throw new Error(payload.detail||payload.message||(response.status===409?"The menu or dining status changed. Review your cart before retrying.":"Could not place your order."));}
+      const placed={orderId:payload.data.orderId,orderNumber:payload.data.orderNumber,totalAmount:Number(payload.data.totalAmount),tableName:payload.data.tableName,status:payload.data.status,createdAt:new Date().toISOString()};
+      try{sessionStorage.removeItem(pendingKey);}catch{/* storage unavailable */}
+      saveVisit(orderName,orderPhone);setProfileName(orderName);setAuthName(orderName);setAuthPhone(orderPhone);
+      try{localStorage.setItem("restaurantos_guest_profile_"+qrToken,JSON.stringify({name:orderName,phone:orderPhone}));}catch{/* storage unavailable */}
+      setReceipt(placed);setGuestOrders(current=>{const updated=[placed,...current.filter(o=>o.orderId!==placed.orderId)].slice(0,50);try{localStorage.setItem("restaurantos_guest_orders_"+qrToken,JSON.stringify(updated));}catch{/* storage unavailable */}return updated;});setTrackingError("");setCart({});setShowCart(false);setOrderNotes("");setRequestedCoupon("");
+    }catch(e){setOrderError(e instanceof Error?e.message:"Unable to place your order.");}
+    finally{submittingRef.current=false;setSubmitting(false);}
+  }
+
+  function navigateGuest(page:GuestView){setTrackingId(null);setGuestPage(page);setCategoryOpen(false);if(page==="menu")setActiveCategory("all");const href=guestViewHref(qrToken,page).replace(/^\/order\//,window.location.pathname.startsWith("/guest/order/")?"/guest/order/":"/order/");if(window.location.pathname+window.location.search!==href)window.history.replaceState(window.history.state,"",href);window.scrollTo({top:0,behavior:"instant"});}
+  function openTracking(event:MouseEvent<HTMLAnchorElement>,orderId:string){
+    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();setTrackingId(orderId);setGuestPage("orders");setReceipt(null);setShowCart(false);setAuthOpen(false);setSelectedDish(null);setCategoryOpen(false);
+    const href=guestTrackingHref(qrToken,orderId).replace(/^\/order\//,window.location.pathname.startsWith("/guest/order/")?"/guest/order/":"/order/");if(window.location.pathname+window.location.search!==href)window.history.pushState(window.history.state,"",href);window.scrollTo({top:0,behavior:"instant"});
+  }
+  const syncTrackedOrder=useCallback((id:string,status:OrderStatus)=>{
+    setGuestOrders(current=>{if(!current.some(o=>o.orderId===id&&o.status!==status.status))return current;const next=current.map(o=>o.orderId===id?{...o,status:status.status}:o);try{localStorage.setItem("restaurantos_guest_orders_"+qrToken,JSON.stringify(next));}catch{/* storage unavailable */}return next;});
+  },[qrToken]);
+  const branding=resolveBranding(menu);
+  const jump=(id:string)=>{setActiveCategory(id);setGuestPage("menu");setCategoryOpen(false);document.getElementById("guest-menu")?.scrollIntoView({behavior:"smooth"});};
+  if(!menu)return <main className="min-h-screen bg-neutral-50 px-4 py-8 text-neutral-800"><div className="mx-auto max-w-lg rounded-2xl border border-neutral-200 bg-white p-6 text-center">
+    {menuIssue ? <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/> : <p role="status">Loading restaurant…</p>}
+  </div></main>;
+  return <main className="guest-theme min-h-screen pb-[calc(9rem+env(safe-area-inset-bottom))]" style={brandStyle(branding)}>
+    <GuestPageHeader branding={branding} tableName={menu?.tableName}/>
+    <div className="mx-auto max-w-3xl px-4 py-5 sm:px-8 sm:py-8">
+      {menu&&!trackingId&&(guestPage==="home"||guestPage==="menu")&&<DiningAccessBanner tableName={menu.tableName} joined={!!dining.session} verified={diningVerified} mode={dining.mode} restoring={dining.restoring} status={dining.status} onJoin={()=>{returnToCart.current=false;dining.openDialog();}} onRefresh={()=>void dining.validate()}/>}
+      {menuIssue&&<GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
+      {draftNotice&&<div role="status" className="mb-3 flex items-center justify-between gap-2 rounded-xl border bg-[var(--guest-soft)] p-3 text-xs"><span>{draftNotice}</span><button onClick={()=>setDraftNotice("")} aria-label="Dismiss notice"><X size={16}/></button></div>}
+      {trackingId?<GuestOrderTracking key={qrToken+":"+trackingId} qrToken={qrToken} orderId={trackingId} onNavigate={navigateGuest} onStatus={status=>{syncTrackedOrder(trackingId,status);if(status.status!=="AWAITING_REVIEW")void diningValidateRef.current();}}/>:<>
+      {menu&&guestPage==="menu"&&<>
+        <GuestMenuBrowse branding={branding} locationLabel={menu.tableName} categories={menu.categories} cart={cart} onOpen={setSelectedDish} onChange={change} search={search} onSearch={setSearch} activeCategory={activeCategory} onCategory={setActiveCategory}/>
+      </>}
+      {menu&&guestPage==="home"&&<GuestMenuHome branding={branding} locationLabel={menu.tableName} items={items} cart={cart} onOpen={setSelectedDish} onChange={change} onExplore={()=>navigateGuest("menu")}/>}
+      {menu&&guestPage==="service"&&(dining.session&&diningVerified?<GuestService key={dining.session.token} qrToken={qrToken} tableName={menu.tableName} tableId={menu.tableId} sessionToken={dining.session.token} onSessionCheck={dining.validate}/>:<section className="mx-auto max-w-xl rounded-xl border bg-[var(--guest-surface)] p-5"><h2 className="font-bold">Join your table</h2><p className="mt-2 text-sm text-[var(--guest-muted)]">Ask staff for your dining code to request service.</p><button className="mt-3 w-full rounded-xl bg-[var(--guest-primary)] p-3 text-sm font-bold text-[var(--guest-primary-text)]" onClick={dining.openDialog}>Enter dining code</button></section>)}
+      {menu&&guestPage==="orders"&&<section className="mx-auto max-w-xl"><GuestPageTitle restaurant={menu.restaurantName} title="My orders" description="Track your orders and revisit your past meals."/>{dining.session&&diningVerified?<GuestCheckout key={dining.session.token} qrToken={qrToken} tableId={menu.tableId} sessionToken={dining.session.token} onSessionCheck={dining.validate}/>:<div className="mb-4 rounded-xl border bg-[var(--guest-surface)] p-4"><h2 className="font-bold">Current table bill</h2><p className="mt-1 text-xs text-[var(--guest-muted)]">{dining.mode==="SECURE"?"Join the current dining visit to view its shared bill.":"Pay the combined bill with staff, or verify your device to view the shared bill and pay online."}</p><button className="mt-3 w-full rounded-xl bg-[var(--guest-primary)] p-3 text-sm font-bold text-[var(--guest-primary-text)]" onClick={dining.openDialog}>Enter dining code</button></div>}{visibleOrders.length===0?<div className="rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] p-8 text-center"><p>No orders found yet.</p><button className="mt-4 font-bold" style={{color:"var(--guest-link)"}} onClick={()=>navigateGuest("home")}>Explore the menu</button></div>:<div className="space-y-3">{visibleOrders.map(order=><GuestOrderLink key={order.orderId} href={guestTrackingHref(qrToken,order.orderId)}
+        onClick={event=>openTracking(event,order.orderId)} number={order.orderNumber}
+        status={order.status==="AWAITING_REVIEW"?"Awaiting review":order.status}
+        description={order.tableName+" · ₹"+Number(order.totalAmount).toFixed(2)+" · "+new Date(order.createdAt).toLocaleDateString("en-IN")}/>)}</div>}<VerifiedGuestHistory key={historyEndpoint} endpoint={historyEndpoint} auth={historyAuth}/></section>}
+      {menu&&guestPage==="account"&&<section className="mx-auto max-w-xl"><GuestPageTitle restaurant={menu.restaurantName} title="My account"/><GuestProfile name={profileName||authName||"Guest customer"} status="Guest checkout profile"><VerifiedGuestHistory key={historyEndpoint} endpoint={historyEndpoint} auth={historyAuth}/><div className="mt-5 border-t pt-5"><p className="text-sm font-semibold">Checkout contact details</p><p className="mt-2 text-sm text-[var(--guest-muted)]">{profileName||authName||"Name not added"} · {authPhone?"+91 "+authPhone:"No phone saved"}</p><button className="mt-3 text-sm font-bold" style={{color:"var(--guest-link)"}} onClick={()=>{setAuthName(profileName||authName);setAuthOpen(true);}}>Edit checkout details</button></div></GuestProfile></section>}
+      <p className="mt-8 text-center text-[10px] text-[var(--guest-muted)]">Powered by Orvilo</p>
+      </>}
+    </div>
+    {menu&&(guestPage==="home"||guestPage==="menu")&&count>0&&<GuestCartBar count={count} total={total} cartBlocked={cartBlocked} onOpen={()=>setShowCart(true)}/>}
+    {menu&&!loading&&<>{guestPage==="menu"&&<GuestMenuCategories categories={menu.categories} items={items} activeCategory={activeCategory} open={categoryOpen} onOpen={()=>setCategoryOpen(true)} onClose={()=>setCategoryOpen(false)} onSelect={jump}/>}<GuestBottomNav qrToken={qrToken} active={guestPage} onNavigate={navigateGuest}/></>}
+    {dining.dialogOpen&&<DiningCodeDialog tableName={menu?.tableName??"Your table"} onClose={()=>{dining.closeDialog();if(returnToCart.current){returnToCart.current=false;setShowCart(true);}}} onJoin={async code=>{const joined=await dining.join(code);setDraft(current=>attachGuestDraft(current,joined.visitId,Date.now()));if(draft.visitId&&draft.visitId!==joined.visitId&&count>0)setDraftNotice("Your previous dining visit ended. Start a fresh cart for this visit.");setOrderError("");if(returnToCart.current){returnToCart.current=false;setShowCart(!draft.visitId||draft.visitId===joined.visitId);}}}/> }
+    {authOpen&&<div className="fixed inset-0 z-[60] flex items-end justify-center bg-[var(--guest-overlay)] sm:items-center sm:p-4" onClick={()=>setAuthOpen(false)}><section role="dialog" aria-modal="true" aria-label="Guest details" className="w-full max-w-md rounded-t-[30px] bg-[var(--guest-surface)] p-6 shadow-2xl sm:rounded-[30px]" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-widest text-[var(--guest-link)]">{menu?.restaurantName}</p><h2 className="mt-2 text-2xl font-black">Your details</h2></div><button aria-label="Close" onClick={()=>setAuthOpen(false)} className="rounded-full border p-2"><X size={19}/></button></div><p className="mt-3 text-sm leading-6 text-[var(--guest-muted)]">Enter your name and mobile number to order. No OTP required.</p><label className="mt-5 block text-sm font-semibold">Full name<input autoComplete="name" value={authName} onChange={e=>setAuthName(e.target.value)} maxLength={120} placeholder="Your full name" className="mt-2 w-full rounded-xl border bg-[var(--guest-surface)] p-3 font-normal outline-none"/></label><label className="mt-5 block text-sm font-semibold">Mobile number<div className="mt-2 flex items-center gap-2 rounded-xl border bg-[var(--guest-surface)] px-3"><span className="border-r pr-3 text-sm text-[var(--guest-muted)]">+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" value={authPhone} onChange={e=>setAuthPhone(e.target.value.replace(/\D/g,"").slice(0,10))} maxLength={10} placeholder="10-digit mobile number" className="w-full py-3 font-normal outline-none"/></div></label>{authError&&<p role="alert" className="mt-4 rounded-xl bg-[var(--guest-error-surface)] p-3 text-sm text-[var(--guest-danger)]">{authError}</p>}<button onClick={saveGuestDetails} className="mt-6 w-full rounded-[var(--guest-radius)] bg-[var(--guest-accent)] p-4 font-bold text-[var(--guest-accent-text)]">Continue without OTP</button><p className="mt-4 text-center text-xs text-[var(--guest-muted)]">Your number is saved as contact information, not verified identity.</p></section></div>}
+    {receipt&&<div className="fixed inset-0 z-50 grid place-items-center bg-[var(--guest-overlay)] p-4"><section role="dialog" aria-modal="true" aria-label="Order confirmation" className="w-full max-w-sm rounded-[var(--guest-radius)] bg-[var(--guest-surface)] p-7 text-center shadow-2xl"><div style={{color:"var(--guest-link)"}} className="mx-auto grid h-14 w-14 place-items-center rounded-[var(--guest-radius)] bg-[var(--guest-tint)]"><ShoppingBag size={22}/></div><div className="eyebrow mt-5">{receipt.status==="AWAITING_REVIEW"?"Awaiting review":"Order received"}</div><h2 className="mt-2 text-2xl font-bold">{receipt.status==="AWAITING_REVIEW"?"Order submitted":receipt.status==="CANCELLED"?"Order cancelled":"You’re all set."}</h2><p className="mt-2 text-sm text-[var(--guest-muted)]">{receipt.status==="AWAITING_REVIEW"?"Staff will check this order with your table before preparation. It is not included in your bill yet.":receipt.status==="CANCELLED"?"This order was not accepted or was cancelled. Ask staff if you need help.":"Your order has been sent to the restaurant team. Status updates automatically while this window is open."}</p><div className="my-5 rounded-xl bg-[var(--guest-soft)] p-4"><div className="text-[10px] uppercase tracking-wider text-[var(--guest-muted)]">Order number</div><div className="mt-1 text-xl font-bold">{receipt.orderNumber}</div><div className="mt-2 text-xs text-[var(--guest-muted)]">{receipt.tableName} · ₹{receipt.totalAmount.toFixed(2)}</div></div><div aria-live="polite" className="mb-4 rounded-xl border border-[var(--guest-border)] px-4 py-3"><div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--guest-muted)]">Live order status</div><div style={{color:"var(--guest-link)"}} className="mt-1 text-sm font-bold">{{AWAITING_REVIEW:"Awaiting staff review",NEW:"Received",ACCEPTED:"Accepted by restaurant",PREPARING:"Preparing your food",READY:"Ready to serve",SERVED:"Served",CANCELLED:"Cancelled"}[receipt.status]??receipt.status}</div>{trackingError&&<p role="status" className="mt-2 text-xs text-[var(--guest-danger)]">{trackingError}</p>}</div><Link href={guestTrackingHref(qrToken,receipt.orderId)} prefetch={false} onClick={event=>openTracking(event,receipt.orderId)} style={{backgroundColor:"var(--guest-accent)",color:"var(--guest-accent-text)"}} className="mb-3 block w-full rounded-[var(--guest-radius)] px-5 py-4 text-center font-bold text-white">Track my order</Link><button onClick={()=>setReceipt(null)} className="ghost-button w-full">Back to menu</button></section></div>}
+    {selectedDish&&<GuestDishDetails item={selectedDish} quantity={cart[selectedDish.id]??0} onChange={delta=>change(selectedDish.id,delta)} onClose={()=>setSelectedDish(null)}/>}
+    {showCart&&menu&&<GuestCart locationLabel={menu.tableName} cartItems={cartItems} cart={cart} total={total} onClose={()=>setShowCart(false)}
+      change={change} access={<div className="mt-3"><DiningAccessBanner tableName={menu.tableName} joined={!!dining.session} verified={diningVerified} mode={dining.mode} restoring={dining.restoring} status={dining.status} onJoin={()=>{returnToCart.current=true;setShowCart(false);dining.openDialog();}} onRefresh={()=>void dining.validate()}/></div>} error={orderError}
+      disabled={!!menuIssue||submitting||!draftReady||dining.restoring||dining.mode===null||!!(activeVisitId&&draft.visitId!==activeVisitId)} onSubmit={()=>void placeOrder()} submitLabel={submitting?"Placing order…":dining.restoring?"Checking dining access…":dining.mode===null?"Refresh dining access":dining.mode==="SECURE"&&!diningVerified?"Verify table to order":dining.status&&dining.status!=="OPEN"?"Check dining status":"Place order · ₹"+total.toFixed(2)}>
+      {menuIssue && <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
+      <GuestOffers key={qrToken+":"+(activeVisitId??"")} items={cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))} qrToken={qrToken} subtotal={total} code={requestedCoupon} onChange={setRequestedCoupon} disabled={submitting}/><div className="mt-5 space-y-3"><div className="rounded-xl bg-[var(--guest-soft)] px-4 py-3 text-sm"><p className="font-semibold text-[var(--guest-text)]">{profileName||authName||"Guest checkout"}</p><p className="mt-1 text-xs text-[var(--guest-muted)]">Contact mobile: {authPhone?"+91 "+authPhone:"Not added"}</p>{!(profileName||authName)&&<p className="mt-1 text-xs">You will be asked for your name once before ordering.</p>}</div><label className="block"><span className="text-xs font-semibold text-[var(--guest-muted)]">Special instructions (optional)</span><textarea value={orderNotes} onChange={e=>setOrderNotes(e.target.value)} placeholder="Allergies or preparation notes" maxLength={500} rows={2} className="mt-2 w-full rounded-xl border border-[var(--guest-border)] bg-[var(--guest-surface)] px-4 py-3 text-sm outline-none"/></label></div>
+    </GuestCart>}
+  </main>;
+}

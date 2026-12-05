@@ -1,4 +1,4 @@
-# RestaurantOS Frontend
+# Orvilo Frontend
 
 Premium multi-tenant restaurant ordering and operations platform.
 
