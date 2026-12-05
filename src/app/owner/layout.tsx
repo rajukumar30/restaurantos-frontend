@@ -10,7 +10,7 @@ import {useSessionGuard,isSessionExpired,clearSessionAndRedirect,endWorkspaceSes
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 const featureByRoute:Record<string,string>={"/owner/pickup/orders":"GUEST_ORDERING","/owner/pickup":"GUEST_ORDERING","/owner/promotions":"GUEST_ORDERING","/owner/analytics":"OWNER_ANALYTICS","/owner/customers":"OWNER_ANALYTICS","/owner/menu":"QR_MENU","/owner/staff":"STAFF_MANAGEMENT","/owner/checkout":"GUEST_ORDERING","/owner/floor":"GUEST_ORDERING","/owner/orders":"GUEST_ORDERING","/owner/tables":"QR_MENU","/owner/website":"QR_MENU"};
 const navigation=[{href:"/owner/pickup",label:"Self-service setup",icon:ReceiptText},{href:"/owner/",label:"Overview",icon:LayoutDashboard},{href:"/owner/floor",label:"Live Floor",icon:LayoutDashboard},{href:"/owner/analytics",label:"Analytics & reports",icon:TrendingUp},{href:"/owner/orders",label:"Orders & kitchen",icon:ChefHat},{href:"/owner/checkout",label:"Guest bills & payments",icon:ReceiptText},{href:"/owner/menu",label:"Menu management",icon:UtensilsCrossed},{href:"/owner/website",label:"Customize Website",icon:Palette},{href:"/owner/tables",label:"Tables & QR",icon:Smartphone},{href:"/owner/staff",label:"Team & access",icon:Users},{href:"/owner/feedback",label:"Customer feedback",icon:MessageSquare},{href:"/owner/promotions",label:"Discounts & offers",icon:Tag},{href:"/owner/customers",label:"Customers & loyalty",icon:Heart},{href:"/owner/features",label:"Plan & features",icon:ShieldCheck},{href:"/owner/billing",label:"Billing & invoices",icon:ReceiptText}];
-const tableServiceRoutes=new Set(["/owner/floor","/owner/checkout","/owner/tables"]);
+const tableServiceRoutes=new Set(["/owner/floor","/owner/tables"]);
 function serviceTypeAllows(href:string,type:RestaurantServiceType|null){
  if(href==="/owner/")return type!=="SELF_SERVICE_DINE_IN";
  if(href==="/owner/pickup"||href==="/owner/pickup/orders")return type==="SELF_SERVICE_DINE_IN";
@@ -50,7 +50,9 @@ export default function OwnerLayout({children}:{children:React.ReactNode}){
  useEffect(()=>{
   if(serviceType==="SELF_SERVICE_DINE_IN"&&(pathname==="/owner"||pathname==="/owner/")&&allowedFeatures.has("GUEST_ORDERING"))router.replace("/owner/pickup");
  },[serviceType,pathname,allowedFeatures,router]);
- const visibleNavigation=navigation.filter(item=>serviceTypeAllows(item.href,serviceType)&&(!featureByRoute[item.href]||(!featuresLoading&&allowedFeatures.has(featureByRoute[item.href]))));
+ const visibleNavigation=navigation
+  .filter(item=>serviceTypeAllows(item.href,serviceType)&&(!featureByRoute[item.href]||(!featuresLoading&&allowedFeatures.has(featureByRoute[item.href]))))
+  .map(item=>serviceType==="SELF_SERVICE_DINE_IN"&&item.href==="/owner/checkout"?{...item,label:"Self-service payments"}:item);
  if(!authorized)return <main className="grid min-h-screen place-items-center text-sm text-[#77796f]">Opening owner workspace…</main>;
  const requiredFeature=featureByRoute[pathname.replace(/\/$/,"")];
  if((pathname==="/owner"||pathname==="/owner/")&&serviceType==="SELF_SERVICE_DINE_IN"){
@@ -72,7 +74,7 @@ export default function OwnerLayout({children}:{children:React.ReactNode}){
  </aside>
  <div className="min-w-0 flex-1">
   <header className="sticky top-0 z-20 flex min-h-[76px] items-center justify-between gap-3 border-b border-[#e9ebe5] bg-white/95 px-4 backdrop-blur sm:px-8">
-   <div className="flex min-w-0 items-center gap-3"><button aria-label="Open navigation" className="rounded-xl border border-[#e8e9e4] p-2.5 lg:hidden" onClick={()=>setOpen(true)}><Menu size={19}/></button><div className="min-w-0"><p className="text-[11px] font-medium text-[#899087]">Workspace / {navigation.find(n=>active(n.href))?.label??"Owner"}</p><p className="truncate text-sm font-bold sm:text-base">{restaurant}</p></div></div>
+   <div className="flex min-w-0 items-center gap-3"><button aria-label="Open navigation" className="rounded-xl border border-[#e8e9e4] p-2.5 lg:hidden" onClick={()=>setOpen(true)}><Menu size={19}/></button><div className="min-w-0"><p className="text-[11px] font-medium text-[#899087]">Workspace / {visibleNavigation.find(n=>active(n.href))?.label??"Owner"}</p><p className="truncate text-sm font-bold sm:text-base">{restaurant}</p></div></div>
    <div className="flex items-center gap-3"><span className="hidden text-xs text-[#899087] sm:block">Restaurant workspace</span><span className="grid h-9 w-9 place-items-center rounded-full bg-[#f5e6db] text-sm font-bold text-[#ba623c]">{restaurant.charAt(0).toUpperCase()}</span></div>
   </header>
   <div className="owner-page min-w-0"><OwnerServiceContext.Provider value={serviceType}>{children}</OwnerServiceContext.Provider></div>

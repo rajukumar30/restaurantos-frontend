@@ -1,4 +1,5 @@
 "use client";
+import {initialWorkspaceBranch} from "@/lib/workspace-branch";
 import BranchCloseout from "@/components/branch-closeout";
 import OrviloSelect from "@/components/ui/orvilo-select";
 import {workspaceFetch} from "@/lib/workspace-fetch";
@@ -25,7 +26,7 @@ export default function CheckoutWorkspace(){
  useEffect(()=>{try{const t=localStorage.getItem("restaurantos_access_token"),m=JSON.parse(localStorage.getItem("restaurantos_user")||"{}").memberships?.[0];if(!t||!m?.tenantId)throw Error();setToken(t);setTenant(m.tenantId);setCanResolve(/OWNER|MANAGER/i.test(JSON.stringify(m.roles??"")));}catch{router.replace("/login");}},[router]);
  useEffect(()=>{setReceiptShare(null);setCoupon("");},[selected,branch,tenant]);
  const req=useCallback(async(path:string,options:RequestInit={})=>readCheckout(await workspaceFetch(API+"/api/v1/tenants/"+tenant+path,{...options,cache:"no-store",headers:{Authorization:"Bearer "+token,...options.headers}})),[tenant,token]);
- useEffect(()=>{if(!token||!tenant)return;const abort=new AbortController();req(owner?"/branches":"/staff-operations/branches",{signal:abort.signal}).then((rows:Branch[])=>{if(!abort.signal.aborted){setBranches(rows);setBranch(rows[0]?.id||"");if(!rows.length)setLoading(false);}}).catch(e=>{if(!abort.signal.aborted){setError(e instanceof Error?e.message:"Unable to load bills");setLoading(false);}});return()=>abort.abort();},[token,tenant,req,owner]);
+ useEffect(()=>{if(!token||!tenant)return;const abort=new AbortController();req(owner?"/branches":"/staff-operations/branches",{signal:abort.signal}).then((rows:Branch[])=>{if(!abort.signal.aborted){setBranches(rows);setBranch(initialWorkspaceBranch(rows));if(!rows.length)setLoading(false);}}).catch(e=>{if(!abort.signal.aborted){setError(e instanceof Error?e.message:"Unable to load bills");setLoading(false);}});return()=>abort.abort();},[token,tenant,req,owner]);
  useEffect(()=>{const t=setTimeout(()=>{setQuery(search.trim());setPage(1);},250);return()=>clearTimeout(t);},[search]);
  const load=useCallback(async()=>{if(!branch){setLoading(false);return;}const id=++listSeq.current;try{const p=await req("/checkout?"+new URLSearchParams({branchId:branch,filter,search:query,page:String(page),size:"20"}));if(id===listSeq.current){setData(p);setError("");}}catch(e){if(id===listSeq.current)setError(e instanceof Error?e.message:"Unable to load bills");}finally{if(id===listSeq.current)setLoading(false);}},[req,branch,filter,query,page]);
  useEffect(()=>{setLoading(true);void load();return()=>{listSeq.current++;};},[load]);
