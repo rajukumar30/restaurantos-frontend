@@ -1,17 +1,20 @@
 "use client";
-import {endWorkspaceSession} from "@/lib/session-guard";
+import {clearSessionAndRedirect,endWorkspaceSession,isSessionExpired,useSessionGuard} from "@/lib/session-guard";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {LayoutDashboard,ChefHat,UtensilsCrossed,Wallet,Menu,X,LogOut,ShieldCheck,Users,ClipboardList,Clock3,History} from "lucide-react";
 import {readRestaurantServiceType, type RestaurantServiceType} from "@/lib/restaurant-service-type";
-import {StaffBootstrapContext,type StaffBootstrap} from "./bootstrap-context";
+import {StaffBootstrapContext,type StaffAccess,type StaffBootstrap} from "./bootstrap-context";
 import {staffRole,roleHome} from "./role-routes";
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 async function fetchWithTimeout(url:string,headers:HeadersInit,signal?:AbortSignal){const controller=new AbortController();const abort=()=>controller.abort();signal?.addEventListener("abort",abort,{once:true});if(signal?.aborted)abort();const timeout=setTimeout(abort,20000);try{return await fetch(url,{headers,signal:controller.signal,cache:"no-store"});}finally{clearTimeout(timeout);signal?.removeEventListener("abort",abort);}}
-type Access={roles:string[];permissions:string[];canRecordManualPayment?:boolean};
+const emptyAccess: StaffAccess = {roles:[],permissions:[]};
 type Feature={key:string;effectiveEnabled:boolean};
-const featureForRoute=(href:string):string|null=>href==="/staff/floor"?"GUEST_ORDERING":href.includes("/kitchen")?"KITCHEN_DISPLAY":href.includes("/waiter")||href==="/staff/tables"?"WAITER_DASHBOARD":null;
+class StaffAccessUnavailable extends Error {
+ constructor(message="Account disabled or access denied. Contact your restaurant administrator."){super(message);}
+}
+const featureForRoute=(href:string):string|null=>href==="/staff/floor"||href==="/staff/operations/manager-orders"?"GUEST_ORDERING":href.includes("/kitchen")?"KITCHEN_DISPLAY":href.includes("/waiter")||href==="/staff/tables"?"WAITER_DASHBOARD":null;
 type NavItem={href:string;label:string;icon:typeof LayoutDashboard};
 const navigation:NavItem[]=[
  {href:"/staff/manager",label:"Dashboard",icon:LayoutDashboard},
@@ -22,8 +25,11 @@ const navigation:NavItem[]=[
 export default function StaffLayout({children}:{children:React.ReactNode}){
  const pathname=usePathname(),router=useRouter();
  const [open,setOpen]=useState(false),[loading,setLoading]=useState(true);
- const [access,setAccess]=useState<Access>({roles:[],permissions:[]});
  const [bootstrap,setBootstrap]=useState<StaffBootstrap|null>(null);
+ const access=bootstrap?.access??emptyAccess;
+ const pathRef=useRef(pathname);
+ pathRef.current=pathname;
+ useSessionGuard(!!bootstrap);
  const [restaurant,setRestaurant]=useState("Restaurant workspace");
  const [name,setName]=useState("Team member");
  const [error,setError]=useState("");
@@ -33,70 +39,77 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
  const [features,setFeatures]=useState<Set<string>>(new Set());
  const [featuresReady,setFeaturesReady]=useState(false);
  const [serviceType,setServiceType]=useState<RestaurantServiceType|null>(null);
- useEffect(()=>{let active=true;const controller=new AbortController();
- async function initialize(){
-  const token=localStorage.getItem("restaurantos_access_token"),raw=localStorage.getItem("restaurantos_user");
-  if(!token||!raw){setLoading(false);router.replace("/login?next="+encodeURIComponent(pathname));return;}
-  try{
-   const user=JSON.parse(raw),memberships=user.memberships||[];
-   if(!memberships.length){setLoading(false);router.replace("/login");return;}
-   const membership=memberships[0];setRestaurant(membership.tenantName||"Restaurant workspace");setName(user.name||"Team member");
-   const headers={Authorization:"Bearer "+token};
-   const [entitlementsResponse,branchesResponse,type]=await Promise.all([fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/features",headers,controller.signal),fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/branches",headers,controller.signal),readRestaurantServiceType("/tenants/"+membership.tenantId+"/service-type",{headers,signal:controller.signal})]);
-   const entitlementsPayload=await entitlementsResponse.json().catch(()=>null);
-   if(!entitlementsResponse.ok||!entitlementsPayload?.success||!Array.isArray(entitlementsPayload.data?.features))
-    throw Error(entitlementsResponse.status===403?"Account disabled or access denied. Contact your restaurant administrator.":entitlementsPayload?.message||`Cannot verify subscription features (HTTP ${entitlementsResponse.status})`);
-   const permitted=new Set<string>((entitlementsPayload.data.features as Feature[]).filter(f=>f.effectiveEnabled).map(f=>f.key));
-   if(active){setFeatures(permitted);setServiceType(type);setFeaturesReady(true);}
-   const branchesPayload=await branchesResponse.json().catch(()=>null);
-   if(!branchesResponse.ok||!branchesPayload?.success)throw Error(branchesPayload?.message||`Cannot load staff access (HTTP ${branchesResponse.status})`);
-   const branch=branchesPayload.data?.[0];
-   if(!branch)throw Error("No active branch assigned to this account.");
-   const response=await fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/access?branchId="+branch.id,headers,controller.signal);
-   const payload=await response.json();
-   if(!response.ok||!payload.success)throw Error(payload.message||"Cannot load permissions");
-   if(active){setAccess(payload.data);setBootstrap({token,tenantId:membership.tenantId,branches:branchesPayload.data,access:payload.data});setError("");}
-  }catch(e){if(active){setFeaturesReady(false);setFeatures(new Set());setError(e instanceof Error&&e.name==="AbortError"?"The server is taking too long to respond. Please retry.":e instanceof Error?e.message:"Cannot load staff access");}}
-  finally{if(active)setLoading(false);}
- }
- void initialize();return()=>{active=false;controller.abort();};
- },[router,retry]);
  useEffect(()=>{
-  if(loading||error||!featuresReady)return;
-  let cancelled=false;
-  async function revalidate(){
+  const controller=new AbortController();
+  let running=false;
+
+  async function refresh(initial:boolean) {
+   if(running||controller.signal.aborted)return;
    const token=localStorage.getItem("restaurantos_access_token");
    const raw=localStorage.getItem("restaurantos_user");
-   if(!token||!raw)return;
+   if(!token||!raw){router.replace("/login?next="+encodeURIComponent(pathRef.current));return;}
+   if(isSessionExpired(token)){clearSessionAndRedirect(pathRef.current);return;}
+   running=true;
    try{
-    const membership=JSON.parse(raw).memberships?.[0];
-    if(!membership?.tenantId)return;
+    const user=JSON.parse(raw);
+    const membership=user.memberships?.[0];
+    if(!membership?.tenantId){router.replace("/login");return;}
+    setRestaurant(membership.tenantName||"Restaurant workspace");
+    setName(user.name||"Team member");
+    const tenantId=membership.tenantId as string;
+    const base="/tenants/"+encodeURIComponent(tenantId);
     const headers={Authorization:"Bearer "+token};
-    const [response,type]=await Promise.all([
-     fetchWithTimeout(API+"/api/v1/tenants/"+membership.tenantId+"/staff-operations/features",headers),
-     readRestaurantServiceType("/tenants/"+membership.tenantId+"/service-type",{headers})
-    ]);
-    const payload=await response.json().catch(()=>null);
-    if(cancelled)return;
-    if(response.status===401||response.status===403){
-     setFeatures(new Set());
-     setError("Account disabled or access denied. Contact your restaurant administrator.");
-     return;
+    async function loadData(path:string){
+     const response=await fetchWithTimeout(API+"/api/v1"+base+path,headers,controller.signal);
+     if(controller.signal.aborted)throw new DOMException("Aborted","AbortError");
+     if(response.status===401){clearSessionAndRedirect(pathRef.current);throw new Error("Session expired.");}
+     if(response.status===403||response.status===404)throw new StaffAccessUnavailable();
+     const payload=await response.json().catch(()=>null);
+     if(!response.ok||!payload?.success)throw new Error(payload?.message||"Could not load staff access.");
+     return payload.data;
     }
-    if(!response.ok||!payload?.success||!Array.isArray(payload.data?.features))return;
+    const [entitlements,branches,type]=await Promise.all([
+     loadData("/staff-operations/features"),
+     loadData("/staff-operations/branches"),
+     readRestaurantServiceType(base+"/service-type",{headers,signal:controller.signal})
+    ]);
+    if(!Array.isArray(entitlements?.features)||!Array.isArray(branches))throw new Error("Invalid staff workspace response.");
+    if(!branches.length)throw new StaffAccessUnavailable("No active branch is assigned to this account.");
+    const nextAccess=await loadData("/staff-operations/access?branchId="+encodeURIComponent(branches[0].id));
+    if(!Array.isArray(nextAccess?.roles)||!Array.isArray(nextAccess?.permissions))throw new Error("Invalid staff permissions.");
+    if(controller.signal.aborted)return;
+    if(localStorage.getItem("restaurantos_access_token")!==token)return;
+    const snapshot:StaffBootstrap={token,tenantId,branches,access:nextAccess};
+    setBootstrap(previous=>JSON.stringify(previous)===JSON.stringify(snapshot)?previous:snapshot);
+    setFeatures(new Set<string>((entitlements.features as Feature[]).filter(f=>f.effectiveEnabled).map(f=>f.key)));
     setServiceType(type);
-    setFeatures(new Set<string>((payload.data.features as Feature[]).filter(f=>f.effectiveEnabled).map(f=>f.key)));
-   }catch{
-    // A temporary network interruption must not silently grant additional features.
+    setFeaturesReady(true);
+    setError("");
+   }catch(e){
+    if(!controller.signal.aborted&&(initial||e instanceof StaffAccessUnavailable)){
+     setBootstrap(null);
+     setFeatures(new Set());
+     setFeaturesReady(false);
+     setError(e instanceof Error&&e.name==="AbortError"?"The server is taking too long to respond. Please retry.":e instanceof Error?e.message:"Cannot load staff access");
+    }
+   }finally{
+    running=false;
+    if(initial&&!controller.signal.aborted)setLoading(false);
    }
   }
-  const onFocus=()=>{void revalidate();};
-  const onVisibility=()=>{if(document.visibilityState==="visible")void revalidate();};
-  window.addEventListener("focus",onFocus);
-  document.addEventListener("visibilitychange",onVisibility);
-  const interval=window.setInterval(()=>{if(document.visibilityState==="visible")void revalidate();},30000);
-  return()=>{cancelled=true;window.removeEventListener("focus",onFocus);document.removeEventListener("visibilitychange",onVisibility);window.clearInterval(interval);};
- },[loading,error,featuresReady]);
+
+  void refresh(true);
+  const onVisible=()=>{if(document.visibilityState==="visible")void refresh(false);};
+  window.addEventListener("focus",onVisible);
+  document.addEventListener("visibilitychange",onVisible);
+  const interval=window.setInterval(onVisible,30000);
+  return()=>{
+   controller.abort();
+   window.removeEventListener("focus",onVisible);
+   document.removeEventListener("visibilitychange",onVisible);
+   window.clearInterval(interval);
+  };
+ },[router,retry]);
  const roles=access.roles.map(r=>r.toUpperCase());
  const resolvedRole=staffRole(roles);
  const selfService=serviceType==="SELF_SERVICE_DINE_IN";
@@ -107,6 +120,7 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
  const roleFeature=resolvedRole==="KITCHEN"?"KITCHEN_DISPLAY":resolvedRole==="WAITER"?"WAITER_DASHBOARD":null;
  const roleDisabled=!selfService&&!!roleFeature&&!features.has(roleFeature);
  const landing=roleDisabled&&manualCheckout?"/staff/billing":home;
+ const previousRoleHome=["/staff/manager","/staff/general"].includes(pathname)&&pathname!==home;
  const manager=resolvedRole==="MANAGER";
  const kitchen=(resolvedRole==="KITCHEN"||manager)&&features.has("KITCHEN_DISPLAY");
  const waiter=(resolvedRole==="WAITER"||manager)&&features.has("WAITER_DASHBOARD");
@@ -136,7 +150,7 @@ export default function StaffLayout({children}:{children:React.ReactNode}){
  const current=pathname==="/staff"||pathname==="/staff/"?home:pathname;
  const title=links.find(item=>item.href===current)?.label||"Staff workspace";
  const role=manager?"Manager":resolvedRole==="KITCHEN"?"Kitchen staff":resolvedRole==="WAITER"?"Waiter":resolvedRole==="CASHIER"?"Cashier":"Staff";
- useEffect(()=>{if(loading||error||roleDisabled&&!manualCheckout||selfService&&!(canPickup||canCloseout))return;if(pathname==="/staff/dashboard"||pathname==="/staff"||pathname==="/staff/"||selfService&&pathname===roleHome(resolvedRole)){router.replace(landing);}else if(roleDisabled&&manualCheckout&&pathname===home){router.replace(landing);}},[loading,error,roleDisabled,manualCheckout,pathname,home,landing,router,selfService,canPickup,canCloseout,resolvedRole]);
+ useEffect(()=>{if(loading||error||roleDisabled&&!manualCheckout||selfService&&!(canPickup||canCloseout))return;if(pathname==="/staff/dashboard"||pathname==="/staff"||pathname==="/staff/"||previousRoleHome||selfService&&pathname===roleHome(resolvedRole)){router.replace(landing);}else if(roleDisabled&&manualCheckout&&pathname===home){router.replace(landing);}},[loading,error,roleDisabled,manualCheckout,pathname,previousRoleHome,home,landing,router,selfService,canPickup,canCloseout,resolvedRole]);
  function logout(){endWorkspaceSession();router.replace("/login");}
  if(loading||!featuresReady&&!error)return <main className="grid min-h-screen place-items-center text-sm text-[#77796f]"><div className="text-center"><p className="font-semibold">Opening staff workspace…</p>{showSlowMessage&&<><p className="mt-2 text-xs text-[#77796f]">Still connecting securely to your restaurant. Please keep this page open.</p></>}</div></main>;
  if(error)return <main className="grid min-h-screen place-items-center bg-[#f7f7f4] p-6"><div className="max-w-md rounded-2xl border bg-white p-8 text-center"><ShieldCheck className="mx-auto mb-3 text-[#e7764c]"/><h1 className="font-bold">Staff access unavailable</h1><p className="mt-2 text-sm text-[#77796f]">{error}</p><div className="mt-5 flex justify-center gap-2"><button className="rounded-xl border px-4 py-2" onClick={()=>{setLoading(true);setError("");setRetry(n=>n+1);}}>Retry</button><button className="rounded-xl bg-[#1b241f] px-4 py-2 text-white" onClick={logout}>Return to login</button></div></div></main>;

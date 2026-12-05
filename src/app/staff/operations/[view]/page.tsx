@@ -44,7 +44,7 @@ export default function StaffOperations(){
  const visible=useMemo(()=>orders.filter(o=>config?.statuses.includes(o.status)&&(o.orderNumber+" "+o.tableName+" "+o.itemsSummary).toLowerCase().includes(search.toLowerCase())),[orders,config,search]);
  const next:Record<string,string>={NEW:"ACCEPTED",ACCEPTED:"PREPARING",PREPARING:"READY",READY:"SERVED"};
  const kitchen=view.startsWith("kitchen-");
- const canAdvance=(o:Order)=>authorized&&(kitchen?["NEW","ACCEPTED","PREPARING"].includes(o.status):view==="waiter-orders"&&o.status==="READY");
+ const canAdvance=(o:Order)=>authorized&&(kitchen?["NEW","ACCEPTED","PREPARING"].includes(o.status):(view==="waiter-orders"||view==="manager-orders")&&o.status==="READY");
  async function advance(o:Order){
   const status=next[o.status];if(!status||!canAdvance(o)||busy.has(o.id))return;
   const endpoint=kitchen?"/staff-operations/kitchen/orders/":"/orders/";

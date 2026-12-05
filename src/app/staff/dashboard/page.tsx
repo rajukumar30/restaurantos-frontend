@@ -13,6 +13,7 @@ type Membership={tenantId:string;tenantName:string;roles?:string};
 type Branch={id:string;name:string};
 type Order={id:string;orderNumber:string;tableName:string;status:string;totalAmount:number;itemsSummary:string;createdAt:string;itemCount:number};
 type Access={roles:string[];permissions:string[]};
+const emptyOrders: Order[]=[];
 async function json(response:Response){const raw=await response.text();let data;try{data=raw?JSON.parse(raw):null;}catch{throw Error("Invalid server response ("+response.status+")");}if(!response.ok||!data?.success)throw Error(data?.message||"Request failed (HTTP "+response.status+")");return data.data;}
 const next:Record<string,string>={NEW:"ACCEPTED",ACCEPTED:"PREPARING",PREPARING:"READY",READY:"SERVED"};
 export default function StaffDashboard(){
@@ -28,33 +29,33 @@ export default function StaffDashboard(){
  const [loading,setLoading]=useState(true);
  const [updated,setUpdated]=useState<Date|null>(null);
  useEffect(()=>{const t=localStorage.getItem("restaurantos_access_token");const raw=localStorage.getItem("restaurantos_user");if(!t||!raw){router.replace("/login?next=%2Fstaff%2Fdashboard");return;}try{const user=JSON.parse(raw);const list:Membership[]=user.memberships||[];if(!list.length){router.replace("/login");return;}setToken(t);setMemberships(list);setTenantId(list[0].tenantId);}catch{router.replace("/login");}},[router]);
- useEffect(()=>{if(!token||!tenantId)return;if(bootstrap?.token===token&&bootstrap.tenantId===tenantId){setBranches(bootstrap.branches);setBranchId(bootstrap.branches[0]?.id||"");setAccess(bootstrap.access);return;}let live=true;setBranchId("");setBranches([]);setAccess({roles:[],permissions:[]});setOrders([]);setLoading(true);jsonFetch();async function jsonFetch(){try{const b=await json(await fetch(API+"/api/v1/tenants/"+tenantId+"/staff-operations/branches",{headers:{Authorization:"Bearer "+token}}));if(live){setBranches(b);setBranchId(b[0]?.id||"");if(!b.length)setLoading(false);}}catch(e){if(live){setError(e instanceof Error?e.message:"Cannot load branches");setLoading(false);}}}return()=>{live=false;};},[token,tenantId,bootstrap]);
+ useEffect(()=>{if(!token||!tenantId)return;if(bootstrap?.token===token&&bootstrap.tenantId===tenantId){setBranches(bootstrap.branches);setBranchId(current=>bootstrap.branches.some(branch=>branch.id===current)?current:bootstrap.branches[0]?.id||"");return;}let live=true;setBranchId("");setBranches([]);setAccess({roles:[],permissions:[]});setOrders([]);setLoading(true);jsonFetch();async function jsonFetch(){try{const b=await json(await fetch(API+"/api/v1/tenants/"+tenantId+"/staff-operations/branches",{headers:{Authorization:"Bearer "+token}}));if(live){setBranches(b);setBranchId(b[0]?.id||"");if(!b.length)setLoading(false);}}catch(e){if(live){setError(e instanceof Error?e.message:"Cannot load branches");setLoading(false);}}}return()=>{live=false;};},[token,tenantId,bootstrap]);
  const scope=JSON.stringify([token,tenantId,branchId]);
+ const [accessScope,setAccessScope]=useState("");
+ const [ordersScope,setOrdersScope]=useState("");
  const scopeRef=useRef(scope),orderVersion=useRef(0),metadataVersion=useRef(0);
- const reusedAccess=useRef(false);
- const {rows:orders,pending:updating,run}=useOptimisticStatus(scope,confirmedOrders);
+ const {rows:orders,pending:updating,run}=useOptimisticStatus(scope,ordersScope===scope?confirmedOrders:emptyOrders);
  useEffect(()=>{scopeRef.current=scope;return()=>{scopeRef.current="";orderVersion.current++;metadataVersion.current++;};},[scope]);
  const load=useCallback(async(resourceId?:string)=>{
   if(!token||!tenantId||!branchId||scopeRef.current!==scope)return;
   const version=++orderVersion.current;
   const headers={Authorization:"Bearer "+token};
-  const initialAccess=!reusedAccess.current&&bootstrap?.token===token&&bootstrap.tenantId===tenantId&&bootstrap.branches[0]?.id===branchId?bootstrap.access:null;
-  if(!resourceId&&initialAccess)reusedAccess.current=true;
+  const initialAccess=bootstrap?.token===token&&bootstrap.tenantId===tenantId&&bootstrap.branches[0]?.id===branchId?bootstrap.access:null;
   const metaVersion=resourceId?metadataVersion.current:++metadataVersion.current;
-  const ordersRequest=(async()=>{const tickets:Order[]=await json(await fetch(API+"/api/v1/tenants/"+tenantId+"/orders?branchId="+branchId+"&live=true",{headers,cache:"no-store"}));if(scopeRef.current===scope&&orderVersion.current===version){setOrders(tickets);setUpdated(new Date());}})();
-  const metadataRequest=resourceId?Promise.resolve():(async()=>{const a=initialAccess??await json(await fetch(API+"/api/v1/tenants/"+tenantId+"/staff-operations/access?branchId="+branchId,{headers,cache:"no-store"}));if(scopeRef.current===scope&&metadataVersion.current===metaVersion)setAccess(a);})();
+  const ordersRequest=(async()=>{const tickets:Order[]=await json(await fetch(API+"/api/v1/tenants/"+tenantId+"/orders?branchId="+branchId+"&live=true",{headers,cache:"no-store"}));if(scopeRef.current===scope&&orderVersion.current===version){setOrders(tickets);setOrdersScope(scope);setUpdated(new Date());}})();
+  const metadataRequest=resourceId?Promise.resolve():(async()=>{const a=initialAccess??await json(await fetch(API+"/api/v1/tenants/"+tenantId+"/staff-operations/access?branchId="+branchId,{headers,cache:"no-store"}));if(scopeRef.current===scope&&metadataVersion.current===metaVersion){setAccess(a);setAccessScope(scope);}})();
   try{await Promise.all([ordersRequest,metadataRequest]);if(!resourceId&&scopeRef.current===scope&&orderVersion.current===version)setError("");}
   catch(e){if(scopeRef.current===scope&&orderVersion.current===version)setError(e instanceof Error?e.message:"Unable to load orders");}
   finally{if(scopeRef.current===scope&&orderVersion.current===version)setLoading(false);}
  },[token,tenantId,branchId,scope,bootstrap]);
  useEffect(()=>{if(!branchId)return;setLoading(true);void load();},[branchId,load]);
- const billingRealtime=access.roles.some(r=>r.toUpperCase()==="CASHIER") && access.permissions.includes("payments:read");
+ const billingRealtime=accessScope===scope&&access.roles.some(r=>r.toUpperCase()==="CASHIER") && access.permissions.includes("payments:read");
  const realtimeStatus=useOrderEvents(token,tenantId,branchId,load,billingRealtime?"billing":"orders");
  useEffect(()=>{if(!branchId||realtimeStatus==="connected")return;const onFocus=()=>{if(document.visibilityState==="visible")void load();};window.addEventListener("focus",onFocus);return()=>window.removeEventListener("focus",onFocus);},[branchId,realtimeStatus,load]);
  const roles=access.roles.map(r=>r.toUpperCase());
  const role=roles.includes("MANAGER")||roles.includes("OWNER")?"MANAGER":roles.includes("KITCHEN")?"KITCHEN":roles.includes("WAITER")?"WAITER":roles.includes("CASHIER")?"CASHIER":"STAFF";
- const kitchen=role==="KITCHEN"&&access.permissions.includes("kitchen:operate");
- const manage=access.permissions.includes("orders:manage");
+ const kitchen=accessScope===scope&&role==="KITCHEN"&&access.permissions.includes("kitchen:operate");
+ const manage=accessScope===scope&&access.permissions.includes("orders:manage");
  const active=useMemo(()=>orders.filter(o=>["NEW","ACCEPTED","PREPARING","READY"].includes(o.status)),[orders]);
  const queue=useMemo(()=>role==="KITCHEN"?active.filter(o=>["NEW","ACCEPTED","PREPARING"].includes(o.status)):role==="WAITER"?active.filter(o=>["NEW","READY"].includes(o.status)):role==="CASHIER"?orders.filter(o=>["SERVED","READY"].includes(o.status)):active,[orders,active,role]);
  const canAdvance=(o:Order)=>kitchen?["NEW","ACCEPTED","PREPARING"].includes(o.status):manage&&o.status==="READY"&&(role==="WAITER"||role==="MANAGER");
@@ -70,7 +71,7 @@ export default function StaffDashboard(){
  MANAGER:{title:"Manager dashboard",subtitle:"Oversee live operations and coordinate your team",icon:BarChart3,queue:"Restaurant operations",metrics:[["Active orders",active.length],["New orders",orders.filter(o=>o.status==="NEW").length],["Ready for service",orders.filter(o=>o.status==="READY").length],["Served orders",orders.filter(o=>o.status==="SERVED").length]]},
  KITCHEN:{title:"Kitchen display",subtitle:"Prepare incoming tickets and keep service moving",icon:ChefHat,queue:"Kitchen tickets",metrics:[["Kitchen tickets",queue.length],["New tickets",orders.filter(o=>o.status==="NEW").length],["Accepted",orders.filter(o=>o.status==="ACCEPTED").length],["Preparing",orders.filter(o=>o.status==="PREPARING").length]]},
  WAITER:{title:"Waiter dashboard",subtitle:"Track table orders and serve dishes as soon as they are ready",icon:UtensilsCrossed,queue:"Orders needing service",metrics:[["Needs attention",queue.length],["New orders",orders.filter(o=>o.status==="NEW").length],["Ready to serve",orders.filter(o=>o.status==="READY").length],["Served",orders.filter(o=>o.status==="SERVED").length]]},
- CASHIER:{title:"Cashier dashboard",subtitle:"Review served orders and totals; payment processing is coming next",icon:Wallet,queue:"Orders for billing review",metrics:[["For review",queue.length],["Served",orders.filter(o=>o.status==="SERVED").length],["Ready",orders.filter(o=>o.status==="READY").length],["Recent orders",orders.length]]},
+ CASHIER:{title:"Cashier dashboard",subtitle:"Review served orders and totals before checkout",icon:Wallet,queue:"Orders for billing review",metrics:[["For review",queue.length],["Served",orders.filter(o=>o.status==="SERVED").length],["Ready",orders.filter(o=>o.status==="READY").length],["Recent orders",orders.length]]},
  STAFF:{title:"Staff dashboard",subtitle:"View the orders assigned to your restaurant branch",icon:Users,queue:"Live orders",metrics:[["Active orders",active.length],["New orders",orders.filter(o=>o.status==="NEW").length],["Preparing",orders.filter(o=>o.status==="PREPARING").length],["Ready",orders.filter(o=>o.status==="READY").length]]}
  }[role];
  const RoleIcon=config.icon;
