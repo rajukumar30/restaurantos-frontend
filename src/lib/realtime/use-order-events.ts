@@ -32,8 +32,8 @@ export function useOrderEvents(token:string,tenantId:string,branchId:string,onCh
    event:event=>{invalidateWorkspaceDashboard(token,tenantId,branchId);schedule(event.resourceId);}
   });
   const focus=()=>{if(document.visibilityState==="visible")schedule();};
-  window.addEventListener("focus",focus);document.addEventListener("visibilitychange",focus);
-  return()=>{active=false;if(timer!==undefined)clearTimeout(timer);release();window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus);};
+  window.addEventListener("focus",focus);window.addEventListener("online",focus);document.addEventListener("visibilitychange",focus);
+  return()=>{active=false;if(timer!==undefined)clearTimeout(timer);release();window.removeEventListener("focus",focus);window.removeEventListener("online",focus);document.removeEventListener("visibilitychange",focus);};
  },[token,tenantId,branchId,topic]);
  return status;
 }

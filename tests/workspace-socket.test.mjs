@@ -36,3 +36,30 @@ test("one transport across pages; scoped topic fanout, deduplication, reconnect 
   off3();off4();closeWorkspaceSocket();assert.equal(clients[1].deactivated,true);
  }finally{closeWorkspaceSocket();globalThis.window=prev;}
 });
+
+test("a reconnected kitchen receives an authoritative snapshot after missed events",()=>{
+ const previous=globalThis.window,current=jwt(3);
+ globalThis.window={localStorage:{getItem:()=>current},addEventListener(){},removeEventListener(){}};
+ let server={id:"ticket",status:"NEW",itemsSummary:"Dosa × 1",notes:"No onions"};
+ let visible;
+ const updates=[];
+ try{
+  const release=subscribeWorkspace(current,tenant,branch,"orders",{
+   event:()=>assert.fail("Reconciliation should not require replayed events"),
+   status:value=>updates.push(value),
+   reconcile:()=>{visible={...server};},
+  });
+  const client=clients.at(-1);
+  assert.equal(visible.status,"NEW");
+  client.connected=false;
+  client.config.onWebSocketClose();
+  client.subs.clear();
+  server={...server,status:"READY"};
+  assert.equal(visible.status,"NEW");
+  client.connected=true;
+  client.config.onConnect();
+  assert.deepEqual(visible,{id:"ticket",status:"READY",itemsSummary:"Dosa × 1",notes:"No onions"});
+  assert.deepEqual(updates.slice(-2),["disconnected","connected"]);
+  release();
+ }finally{closeWorkspaceSocket();globalThis.window=previous;}
+});
