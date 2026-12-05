@@ -4,6 +4,7 @@ import {useParams} from "next/navigation";
 import {useEffect, useRef, useState, type MouseEvent} from "react";
 import {ArrowRight, CreditCard, LoaderCircle, ReceiptText, ShoppingBag, Utensils} from "lucide-react";
 import {GuestPageHeader} from "@/components/guest-branding";
+import VerifiedGuestHistory, {useVerifiedGuestSession} from "@/components/verified-guest-history";
 import GuestBottomNav from "@/components/guest-bottom-nav";
 import {GuestPageTitle,GuestProfile} from "@/components/guest-profile";
 import GuestOrderLink from "@/components/guest-order-link";
@@ -57,6 +58,8 @@ export default function PickupPage() {
 
 function PickupGuest({branch}: {branch: string}) {
   const path = "/public/pickup/" + encodeURIComponent(branch);
+  const historyEndpoint = pickupApi + "/api/v1" + path + "/customer";
+  const historyAuth = useVerifiedGuestSession(historyEndpoint);
   const storageKey = "orvilo_pickup_" + branch;
   const cartKey = "orvilo_pickup_cart_" + branch;
   const profileKey = "orvilo_pickup_profile_" + branch;
@@ -398,11 +401,13 @@ function PickupGuest({branch}: {branch: string}) {
       items: cartItems.map(item => ({itemId: item.id, quantity: cart[item.id]})),
     };
     if (!next.items.length) return null;
+    const historySession = historyAuth.session?.phone === contact.phone ? historyAuth.session : null;
     save({...next, notes});
     try {
       const checkout = await pickupRequest<Checkout>(path + "/checkout", {
         method: "POST",
-        headers: {"Content-Type": "application/json", "X-Pickup-Token": next.token},
+        headers: {"Content-Type": "application/json", "X-Pickup-Token": next.token,
+          ...(historySession ? {Authorization: "Bearer " + historySession.accessToken} : {})},
         body: JSON.stringify({items: next.items, guestName: contact.name, guestPhone: contact.phone, notes: notes.trim() || null,
           ...(shownAmount > 0 ? {expectedAmountPaise: shownAmount} : {})}),
       });
@@ -418,6 +423,10 @@ function PickupGuest({branch}: {branch: string}) {
       }
       return {checkout, token: next.token};
     } catch (e) {
+      if (historySession && e instanceof PickupError && e.status === 401) {
+        historyAuth.setSession(null);
+        throw new Error("Your history sign-in expired. Verify again from Account or retry checkout as a guest.");
+      }
       if (e instanceof PickupError && [400, 403, 404, 409, 423].includes(e.status)) {
         refreshMenu();
         if (e.status === 409 && !session) {
@@ -704,10 +713,11 @@ function PickupGuest({branch}: {branch: string}) {
           {!historyError && historyLoading && <p role="status" className="text-sm text-[var(--guest-muted)]">Loading earlier orders…</p>}
           {earlierOrders.map(orderLink)}
         </section>}
+        <VerifiedGuestHistory endpoint={historyEndpoint} auth={historyAuth} pickup/>
       </section>}
       {initialized && view === "account" && <section className="mx-auto max-w-xl">
         <GuestPageTitle restaurant={branding.displayName} title="My account"/>
-        {editingProfile ? <GuestContactFields contact={contact} heading={contact ? "Edit guest profile" : "Guest sign-in"}
+        {editingProfile ? <GuestContactFields contact={contact} heading={contact ? "Edit checkout details" : "Save checkout details"}
           description="Save your name and mobile number for faster checkout on this device."
           submitLabel={contact ? "Save details" : "Save guest profile"}
           onSubmit={details => {saveProfile(details); setEditingProfile(false);}}
@@ -718,11 +728,13 @@ function PickupGuest({branch}: {branch: string}) {
               <button type="button" className="mr-4 min-h-11 text-sm font-semibold text-[var(--guest-link)]"
                 onClick={() => setEditingProfile(true)}>Edit contact details</button>
               <button type="button" className="min-h-11 text-sm font-semibold text-[var(--guest-danger)]"
-                onClick={() => saveProfile(null)}>Sign out</button>
-            </div> : <button type="button" className={primary + " mt-3"} onClick={() => setEditingProfile(true)}>Guest sign-in</button>}
+                onClick={() => saveProfile(null)}>Clear saved contact</button>
+            </div> : <button type="button" className={primary + " mt-3"} onClick={() => setEditingProfile(true)}>Save checkout details</button>}
             <button type="button" className="mt-3 block min-h-11 text-sm font-semibold text-[var(--guest-link)]"
               onClick={() => navigate("orders")}>View my orders on this device</button>
-          </GuestProfile>}
+          </GuestProfile>
+          }
+        <VerifiedGuestHistory endpoint={historyEndpoint} auth={historyAuth} pickup/>
       </section>}
     </div>
     {view === "menu" && menu && <GuestMenuCategories categories={menu.categories} items={items} activeCategory={activeCategory}
