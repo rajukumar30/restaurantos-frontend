@@ -28,7 +28,7 @@ import {emptyGuestDraft,readGuestDraft,attachGuestDraft,type GuestDraft} from "@
 
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 type Item=GuestDish;
-type Menu={branchId?:string;tableId:string;tableName:string;branchName:string;restaurantName:string;categories:GuestMenuCategory[];slogan?:string;logoUrl?:string;bannerUrl?:string;theme?:string;branding?:Branding};
+type Menu={payBeforePreparation?:boolean;branchId?:string;tableId:string;tableName:string;branchName:string;restaurantName:string;categories:GuestMenuCategory[];slogan?:string;logoUrl?:string;bannerUrl?:string;theme?:string;branding?:Branding};
 
 export default function GuestOrderPage(){
   const params=useParams<{qrToken:string}>();
@@ -174,7 +174,7 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
       const session=dining.session??await dining.join(null);
       if(draft.visitId&&draft.visitId!==session.visitId){setDraft(current=>attachGuestDraft(current,session.visitId,Date.now()));setDraftNotice("Previous dining visit ended. Start a fresh cart for this visit.");throw Error("Your dining visit changed. No order was placed.");}
       setDraft(current=>attachGuestDraft(current,session.visitId,Date.now()));
-      const order={customerName:orderName,customerPhone:"+91"+orderPhone,notes:orderNotes.trim()||null,...(requestedCoupon?{couponCode:requestedCoupon}:{}),items:cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))};
+      const order={customerName:orderName,customerPhone:"+91"+orderPhone,notes:orderNotes.trim()||null,...(requestedCoupon&&!menu.payBeforePreparation?{couponCode:requestedCoupon}:{}),items:cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))};
       const body=JSON.stringify(order);
       // Reuse the same key after a timeout, so retrying cannot create a second order.
       const pendingKey="restaurantos_pending_order_"+qrToken+":"+session.visitId;
@@ -239,7 +239,7 @@ function GuestWorkspace({qrToken}:{qrToken:string}){
       change={change} access={<div className="mt-3"><DiningAccessBanner tableName={menu.tableName} joined={!!dining.session} verified={diningVerified} mode={dining.mode} restoring={dining.restoring} status={dining.status} onJoin={()=>{returnToCart.current=true;setShowCart(false);dining.openDialog();}} onRefresh={()=>void dining.validate()}/></div>} error={orderError}
       disabled={!!menuIssue||submitting||!draftReady||dining.restoring||dining.mode===null||!!(activeVisitId&&draft.visitId!==activeVisitId)} onSubmit={()=>void placeOrder()} submitLabel={submitting?"Placing order…":dining.restoring?"Checking dining access…":dining.mode===null?"Refresh dining access":dining.mode==="SECURE"&&!diningVerified?"Verify table to order":dining.status&&dining.status!=="OPEN"?"Check dining status":"Place order · ₹"+total.toFixed(2)}>
       {menuIssue && <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
-      <GuestOffers key={qrToken+":"+(activeVisitId??"")} items={cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))} qrToken={qrToken} subtotal={total} code={requestedCoupon} onChange={setRequestedCoupon} disabled={submitting}/><div className="mt-5 space-y-3"><div className="rounded-xl bg-[var(--guest-soft)] px-4 py-3 text-sm"><p className="font-semibold text-[var(--guest-text)]">{profileName||authName||"Guest checkout"}</p><p className="mt-1 text-xs text-[var(--guest-muted)]">Contact mobile: {authPhone?"+91 "+authPhone:"Not added"}</p>{!(profileName||authName)&&<p className="mt-1 text-xs">You will be asked for your name once before ordering.</p>}</div><label className="block"><span className="text-xs font-semibold text-[var(--guest-muted)]">Special instructions (optional)</span><textarea value={orderNotes} onChange={e=>setOrderNotes(e.target.value)} placeholder="Allergies or preparation notes" maxLength={500} rows={2} className="mt-2 w-full rounded-xl border border-[var(--guest-border)] bg-[var(--guest-surface)] px-4 py-3 text-sm outline-none"/></label></div>
+      {menu.payBeforePreparation?<p className="text-sm text-[var(--guest-muted)]">Pay with staff before the kitchen starts preparing your order.</p>:<GuestOffers key={qrToken+":"+(activeVisitId??"")} items={cartItems.map(item=>({menuItemId:item.id,quantity:cart[item.id]}))} qrToken={qrToken} subtotal={total} code={requestedCoupon} onChange={setRequestedCoupon} disabled={submitting}/>}<div className="mt-5 space-y-3"><div className="rounded-xl bg-[var(--guest-soft)] px-4 py-3 text-sm"><p className="font-semibold text-[var(--guest-text)]">{profileName||authName||"Guest checkout"}</p><p className="mt-1 text-xs text-[var(--guest-muted)]">Contact mobile: {authPhone?"+91 "+authPhone:"Not added"}</p>{!(profileName||authName)&&<p className="mt-1 text-xs">You will be asked for your name once before ordering.</p>}</div><label className="block"><span className="text-xs font-semibold text-[var(--guest-muted)]">Special instructions (optional)</span><textarea value={orderNotes} onChange={e=>setOrderNotes(e.target.value)} placeholder="Allergies or preparation notes" maxLength={500} rows={2} className="mt-2 w-full rounded-xl border border-[var(--guest-border)] bg-[var(--guest-surface)] px-4 py-3 text-sm outline-none"/></label></div>
     </GuestCart>}
   </main>;
 }
