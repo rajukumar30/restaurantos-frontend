@@ -1,5 +1,5 @@
 export const tenantBaseDomain = (process.env.NEXT_PUBLIC_TENANT_BASE_DOMAIN ?? "orvilo.byraju.in").trim().toLowerCase().replace(/\.$/, "");
-export const reservedSubdomains = ["www", "admin", "api", "app", "support", "login", "mail", "status", "docs"] as const;
+export const reservedSubdomains = ["www", "admin", "api", "app", "support", "login", "mail", "status", "docs", "id", "auth", "assets", "cdn"] as const;
 const labelPattern = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 export function validTenantSubdomain(value: string): boolean {
   return labelPattern.test(value) && !(reservedSubdomains as readonly string[]).includes(value);

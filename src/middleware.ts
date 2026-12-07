@@ -6,6 +6,8 @@ export function middleware(request: NextRequest) {
   const hostname = (request.headers.get("host") ?? "").split(":")[0].toLowerCase().replace(/\.$/, "");
   if (!tenantBaseDomain || !hostname.endsWith("." + tenantBaseDomain)) return NextResponse.next();
 
+  // Until the secure identity exchange is implemented, keep system hosts closed.
+  // They must not be mistaken for guest restaurants or expose a partial login flow.
   const subdomain = tenantSubdomain(hostname);
   if (!subdomain) return new NextResponse("Restaurant not found", { status: 404 });
   const url = request.nextUrl.clone();

@@ -7,3 +7,11 @@ Configure wildcard DNS and HTTPS for `*.orvilo.byraju.in` and the platform domai
 The restaurant root and /menu resolve the assigned active subdomain and redirect to the existing public menu on the same host. Pickup restaurants can start ordering from that menu; table-service guests use their existing QR tokens. Owner/staff authentication remains on the main platform. Existing QR URLs and path-based URLs remain supported.
 
 Release checks: backend CI and deployment, frontend build, valid wildcard TLS; open an existing active restaurant, unknown subdomain (404), inactive restaurant (404), duplicate restaurant names, invitation registration, guest menu and pickup checkout, and legacy login/QR flows. The hostname is a public routing hint, not an authorization boundary. JWT membership and guest tokens continue to authorize API operations.
+
+## OR-56 / OR-57 / OR-58: centralized identity rollout
+
+System labels: id, admin, api, auth, assets, cdn, www, app, support, login, mail, status, docs. These cannot be restaurant addresses. Before backend migration V1046, check for existing collisions and resolve them explicitly without silently renaming any tenant.
+
+Phase 1 only reserves the namespace. Existing platform login remains functional. Do not enable identity or admin host redirects until the destination-bound one-time code exchange and backend workspace scope are complete. The current localStorage credentials are origin-specific; never copy them through URL parameters or a domain-wide cookie. 
+
+Release gate for OR-57: use exact destination origins, random one-time codes stored hashed with short expiry and atomically consumed, bind exchange to a browser-initiated state/proof, revalidate tenant membership and role, prohibit open redirects, isolate workspace sessions, preserve legacy login and QR routes, and verify logout/revocation, replay, cross-tenant denial and MFA behavior before enabling production redirects.
