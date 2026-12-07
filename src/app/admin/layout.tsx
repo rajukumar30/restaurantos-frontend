@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import {useSessionGuard,isSessionExpired,clearSessionAndRedirect,endWorkspaceSession} from "@/lib/session-guard";
+import {useSessionGuard,isSessionExpired,clearSessionAndRedirect,signOutWorkspace,workspaceSessionMatchesHost} from "@/lib/session-guard";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Building2, ChartColumnIncreasing, ChefHat, LayoutDashboard, LogOut, Menu, PlusCircle, Settings2, ShieldCheck, X, Users, Activity, Headphones, Bell, ScrollText, SlidersHorizontal, Package, Wallet } from "lucide-react";
@@ -46,7 +46,7 @@ export default function PlatformAdminLayout({children}:{children:ReactNode}) {
   useEffect(()=>{
     const token=localStorage.getItem("restaurantos_access_token");
     const raw=localStorage.getItem("restaurantos_user");
-    if(!token||isSessionExpired(token)){clearSessionAndRedirect(pathname);return;}
+    if(!token||isSessionExpired(token)||!workspaceSessionMatchesHost(token,raw)){clearSessionAndRedirect(pathname);return;}
     if(!raw){router.replace("/login?next="+encodeURIComponent(pathname));return;}
     try {
       const user=JSON.parse(raw) as {authorities?:string[]};
@@ -56,8 +56,7 @@ export default function PlatformAdminLayout({children}:{children:ReactNode}) {
   },[pathname,router]);
   useEffect(()=>setMenuOpen(false),[pathname]);
   function logout(){
-    endWorkspaceSession();
-    router.replace("/login");
+    void signOutWorkspace();
   }
   if(!authorized)return <div className="grid min-h-screen place-items-center bg-[#f7f4ec] text-sm text-[#77796f]">Checking platform administrator access…</div>;
   return <div className="min-h-screen bg-[#f7f4ec] text-[#171916]">

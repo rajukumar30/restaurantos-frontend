@@ -3,6 +3,7 @@ import {useEffect} from "react";
 import {closeWorkspaceSocket} from "./realtime/workspace-socket";
 import {clearWorkspaceCache} from "./workspace-fetch";
 import {useRouter,usePathname} from "next/navigation";
+import {identityEnabled,identityOrigin,workspaceLabel,tokenClaims} from "./identity-routing";
 
 const KEY="restaurantos_access_token";
 const USER="restaurantos_user";
@@ -20,6 +21,31 @@ function clearWorkspaceSession(){
  closeWorkspaceSocket();clearWorkspaceCache();
  localStorage.removeItem(KEY);
  localStorage.removeItem(USER);
+}
+export function workspaceSessionMatchesHost(token:string, raw:string|null):boolean {
+ const label=identityEnabled?workspaceLabel(window.location.hostname):null;
+ if(!label)return true;
+ const claims=tokenClaims(token);
+ if(label==="admin")return claims.workspaceKind==="PLATFORM";
+ try{const memberships=JSON.parse(raw??"null")?.memberships;
+  return claims.workspaceKind==="TENANT"&&Array.isArray(memberships)&&memberships.length===1&&
+   memberships[0]?.subdomain===label&&memberships[0]?.tenantId===claims.workspaceTenant;
+ }catch{return false;}
+}
+export async function signOutWorkspace():Promise<void>{
+ const token=localStorage.getItem(KEY);
+ const source=token?tokenClaims(token).workspaceSource:undefined;
+ if(identityEnabled&&source&&workspaceLabel(window.location.hostname)){
+  try{
+   const res=await fetch(API+"/api/v1/auth/logout",{method:"POST",headers:{Authorization:"Bearer "+token},cache:"no-store",keepalive:true});
+   if(!res.ok&&res.status!==401)throw new Error("Logout not confirmed");
+  }catch{window.alert("Could not confirm centralized sign-out. Please reconnect and try again.");return;}
+  clearWorkspaceSession();
+  window.location.replace(identityOrigin+"/login#"+new URLSearchParams({signedOut:source}).toString());
+  return;
+ }
+ endWorkspaceSession();
+ window.location.replace("/login");
 }
 export function endWorkspaceSession(){
  const token=localStorage.getItem(KEY);
