@@ -1,27 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { tenantBaseDomain, tenantSubdomain } from "@/lib/tenant-domain";
 
-/**
- * Dormant until RESTAURANTOS_TENANT_BASE_DOMAIN is configured.
- * Hostnames are only used for public routing; backend JWT and tenant membership
- * must still authorize all protected restaurant operations.
- */
+/** Public hostname routing only. Protected operations still require backend JWT and membership authorization. */
 export function middleware(request: NextRequest) {
-  const base = process.env.RESTAURANTOS_TENANT_BASE_DOMAIN?.trim().toLowerCase().replace(/\.$/, "");
-  if (!base) return NextResponse.next();
-
   const hostname = (request.headers.get("host") ?? "").split(":")[0].toLowerCase().replace(/\.$/, "");
-  if (!hostname.endsWith("." + base)) return NextResponse.next();
+  if (!tenantBaseDomain || !hostname.endsWith("." + tenantBaseDomain)) return NextResponse.next();
 
-  const subdomain = hostname.slice(0, -(base.length + 1));
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) {
-    return new NextResponse("Invalid restaurant hostname", { status: 400 });
-  }
-  if (["www", "admin", "api", "app", "support", "login", "mail", "status", "docs"].includes(subdomain)) {
-    return NextResponse.next();
-  }
-  const pathname = request.nextUrl.pathname;
-  if (pathname !== "/" && pathname !== "/menu") return NextResponse.next();
-
+  const subdomain = tenantSubdomain(hostname);
+  if (!subdomain) return new NextResponse("Restaurant not found", { status: 404 });
   const url = request.nextUrl.clone();
   url.pathname = "/tenant-host/" + subdomain;
   return NextResponse.rewrite(url);

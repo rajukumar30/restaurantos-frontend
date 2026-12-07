@@ -1,18 +1,20 @@
 import { notFound, redirect } from "next/navigation";
+import { validTenantSubdomain } from "@/lib/tenant-domain";
 
 const API = process.env.RESTAURANTOS_INTERNAL_API_BASE_URL
   ?? process.env.NEXT_PUBLIC_API_BASE_URL
-  ?? "https://restaurantos-backend-kz2r.onrender.com";
+  ?? "https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
 
 type DomainResponse = { success: boolean; data?: { slug?: string } };
 
 export default async function TenantHostPage({
-  params
+  params, searchParams
 }: {
   params: Promise<{ subdomain: string }>;
+  searchParams: Promise<{ branchId?: string | string[] }>;
 }) {
   const { subdomain } = await params;
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain)) notFound();
+  if (!validTenantSubdomain(subdomain)) notFound();
 
   let slug: string | undefined;
   try {
@@ -28,5 +30,8 @@ export default async function TenantHostPage({
     notFound();
   }
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) notFound();
-  redirect("/r/" + encodeURIComponent(slug) + "/menu");
+  const { branchId } = await searchParams;
+  const query = typeof branchId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(branchId)
+    ? "?branchId=" + encodeURIComponent(branchId) : "";
+  redirect("/r/" + encodeURIComponent(slug) + "/menu" + query);
 }
