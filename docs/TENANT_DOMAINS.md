@@ -17,3 +17,12 @@ Phase 1 only reserves the namespace. Existing platform login remains functional.
 Release gate for OR-57: use exact destination origins, random one-time codes stored hashed with short expiry and atomically consumed, bind exchange to a browser-initiated state/proof, revalidate tenant membership and role, prohibit open redirects, isolate workspace sessions, preserve legacy login and QR routes, and verify logout/revocation, replay, cross-tenant denial and MFA behavior before enabling production redirects.
 
 OR-57 implementation checkpoint: backend V1047 adds a hashed 60-second transfer-code store with atomic DELETE RETURNING and exact origin/tenant/proof binding. Frontend workspace-transfer.ts generates proof and state in the destination tab. Neither is wired to public endpoints or navigation yet. Next: authenticate source, resolve active membership and current role, validate source session on exchange, mint tenant-scoped sessions, enforce REST and websocket scope, then connect the identity and callback pages with rollout flag. Central logout/revocation remains a release gate.
+
+### OR-57 backend authorization checkpoint
+
+Backend workspace endpoints are implemented but disabled by default (`RESTAURANTOS_IDENTITY_ENABLED=false`). Do not enable in production until the browser flow, identity-only source token, centralized logout and regression gates pass.
+
+- POST /api/v1/auth/workspace/issue: authenticated bearer request from exact identity origin; body tenantId (null only for admin), label, challenge. Server checks current authorized membership and label, or current platform role and MFA. Response contains a short-lived code and expiry.
+- POST /api/v1/auth/workspace/exchange: request from exact destination origin with tenantId, label, code, verifier. Server atomically consumes the grant and rechecks identity, source revocation, membership/role and admin MFA; returns LoginResponse containing only the selected workspace and scoped bearer token.
+- Scoped REST and WebSocket requests reject other tenant IDs, even if the same user is entitled to those tenants. Workspace credentials cannot outlive their source identity session; source revocation invalidates descendants.
+- Browser flow still to implement: destination generates proof/state before redirecting back to identity, identity issues code, destination validates state and consumes verifier once, no JWT in URL. Use a trusted configured hostname and role-derived route; never use a caller-provided arbitrary redirect. Preserve legacy login and QR flows during staged rollout.
