@@ -1,5 +1,5 @@
 "use client";
-import {clearSessionAndRedirect,endWorkspaceSession,isSessionExpired,useSessionGuard} from "@/lib/session-guard";
+import {clearSessionAndRedirect,signOutWorkspace,workspaceSessionMatchesHost,isSessionExpired,useSessionGuard} from "@/lib/session-guard";
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useRef,useState} from "react";
