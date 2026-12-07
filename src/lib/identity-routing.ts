@@ -23,7 +23,7 @@ export type WorkspaceChoice = {label:string;tenantId:string|null;name:string;rol
 export function workspaceChoices(session: IdentitySession): WorkspaceChoice[] {
  const choices: WorkspaceChoice[] = [];
  if (session.authorities?.includes("PLATFORM_ADMIN")) choices.push({label:"admin",tenantId:null,name:"Orvilo administration",roles:"Super Admin"});
- for (const m of session.memberships ?? []) if (uuidPattern.test(m.tenantId) && validTenantSubdomain(m.subdomain))
+ for (const m of session.memberships ?? []) if (uuidPattern.test(m.tenantId) && typeof m.subdomain === "string" && validTenantSubdomain(m.subdomain))
   choices.push({label:m.subdomain,tenantId:m.tenantId,name:m.tenantName,roles:m.roles});
  return choices;
 }

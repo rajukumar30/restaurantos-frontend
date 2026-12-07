@@ -84,7 +84,7 @@ export function useSessionGuard(enabled:boolean){
    const response=await original.call(window,input,init);
    if(response.status===401){
     const url=typeof input==="string"?input:input instanceof URL?input.href:input.url;
-    if(url.startsWith(API+"/api/")&&!url.includes("/auth/login")){
+    if(url.startsWith(API+"/api/")&&!url.includes("/auth/login")&&!url.includes("/auth/logout")){
      const token=localStorage.getItem(KEY);
      if(token)clearSessionAndRedirect(window.location.pathname);
     }
