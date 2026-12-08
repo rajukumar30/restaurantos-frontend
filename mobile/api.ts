@@ -12,7 +12,7 @@ export function validSession(x:unknown):x is Session{
  const s=x as Session;
  return typeof s.accessToken==='string'&&s.accessToken.length<8192&&typeof s.name==='string'&&uuid(s.userId)&&Array.isArray(s.authorities)&&s.authorities.includes('TENANT_USER')&&!s.authorities.includes('PLATFORM_ADMIN')&&Array.isArray(s.memberships)&&s.memberships.length>0&&s.memberships.every(m=>uuid(m.tenantId)&&typeof m.tenantName==='string'&&typeof m.roles==='string'&&typeof m.subdomain==='string'&&/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(m.subdomain));
 }
-export async function request<T>(path:string,token?:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{
+export async function rawRequest<T>(path:string,token?:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{
  if(!path.startsWith('/')||path.startsWith('//')||path.includes('\\'))throw new Error('Invalid API route');
  const ctl=new AbortController();const abort=()=>ctl.abort();
  if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});
@@ -26,3 +26,23 @@ export async function request<T>(path:string,token?:string,method='GET',body?:un
 }
 export function tenantPath(s:Session){if(s.memberships.length!==1||!uuid(s.memberships[0].tenantId))throw new Error('Select a restaurant workspace first.');return '/tenants/'+s.memberships[0].tenantId;}
 export function roles(m:Membership){return m.roles.toUpperCase().split(/[,;\s]+/).filter(Boolean);}
+
+type Renewal={get:(token:string,force:boolean)=>Promise<string>;current:(token:string)=>boolean};
+let renewal:Renewal|null=null;
+export function configureRenewal(value:Renewal|null){renewal=value;}
+export async function request<T>(path:string,token?:string,method='GET',body?:unknown,signal?:AbortSignal):Promise<T>{
+ const handler=renewal;
+ if(!token||!handler||!path.startsWith('/tenants/')||!handler.current(token))return rawRequest<T>(path,token,method,body,signal);
+ if(signal?.aborted)throw new Error('Request cancelled.');
+ let credential=await handler.get(token,false);
+ if(signal?.aborted||renewal!==handler)throw new Error('Request cancelled.');
+ try{return await rawRequest<T>(path,credential,method,body,signal);}
+ catch(e){
+  if(!(e instanceof ApiError)||e.status!==401||signal?.aborted||renewal!==handler)throw e;
+  // A read may be replayed after a renewal; do not blindly repeat a potentially committed mutation.
+  credential=await handler.get(credential,true);
+  if(signal?.aborted||renewal!==handler)throw new Error('Request cancelled.');
+  if(method!=='GET')throw new Error('Session renewed. Check the latest status before retrying this action.');
+  return rawRequest<T>(path,credential,method,body,signal);
+ }
+}

@@ -7,7 +7,7 @@ import {UpdateStatus} from './UpdateStatus';
 import {OwnerHome} from './src/OwnerHome';
 import {OrdersHome} from './src/OrdersHome';
 import {RecordView,SectionSummary,DashboardHome,PanelTitle,floorState,pickupState} from './src/WorkspaceDesign';
-import {ApiError,request,roles,tenantPath,uuid,validSession,type Access,type Branch,type Feature,type Membership,type Session} from './api';
+import {ApiError,request,rawRequest,configureRenewal,roles,tenantPath,uuid,validSession,type Access,type Branch,type Feature,type Membership,type Session} from './api';
 
 const C={bg:'#F4F5F7',surface:'#FFFFFF',ink:'#182426',muted:'#647174',green:'#12574A',line:'#E2E6E8',accent:'#E7F1EC',orange:'#DC9E65',error:'#A32929'};
 const FONT=Platform.OS==='android'?'sans-serif':'System';
@@ -16,6 +16,13 @@ function Enter({children}:{children:React.ReactNode}){const progress=useRef(new 
 function Text({style,...props}:TextProps){return <NativeText {...props} style={[{fontFamily:FONT,color:C.ink},style]}/>;}
 
 const KEY='orvilo.pilot.workspace.v1';
+type StoredSession={session:Session;refreshToken:string;requestId?:string};
+function isRefresh(v:unknown):v is string{return typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);}
+function isRequestId(v:unknown):v is string{return typeof v==='string'&&/^[a-f0-9]{32}$/.test(v);}
+function nonce(){return Array.from({length:4},()=>Math.floor(Math.random()*0x100000000).toString(16).padStart(8,'0')).join('');}
+function jwtExpiry(token:string){try{const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';const part=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');let bits=0,value=0,out='';for(const ch of part){if(ch==='=')break;const x=alphabet.indexOf(ch);if(x<0)return 0;value=(value<<6)|x;bits+=6;if(bits>=8){bits-=8;out+=String.fromCharCode((value>>bits)&255);}}const exp=JSON.parse(out).exp;return typeof exp==='number'?exp*1000:0;}catch{return 0;}}
+function unpack(v:unknown):StoredSession|null{if(!v||typeof v!=='object')return null;const x=v as StoredSession;if(!validSession(x.session)||x.session.memberships.length!==1||!isRefresh(x.refreshToken)||x.requestId!==undefined&&!isRequestId(x.requestId))return null;return x;}
+function mobileResponse(v:unknown,expected:Session):StoredSession{if(!validSession(v)||v.memberships.length!==1||v.userId!==expected.userId||v.memberships[0].tenantId!==expected.memberships[0].tenantId||!isRefresh((v as Session&{refreshToken?:string}).refreshToken))throw Error('Invalid mobile session response.');const {refreshToken,...session}=v as Session&{refreshToken:string};return {session,refreshToken};}
 type IconName=React.ComponentProps<typeof Icon>['name'];
 type Row=Record<string,unknown>;
 type Screen='overview'|'orders'|'history'|'kitchen'|'floor'|'menu'|'bills'|'pickup'|'pickupHistory'|'pickupPayments'|'pickupSettings'|'tables'|'analytics'|'team'|'feedback'|'offers'|'customers'|'website'|'features'|'invoices'|'more';
@@ -133,16 +140,32 @@ function describe(screen:Screen,r:Row):CardInfo{
 }
 function AppContent(){
  const [session,setSession]=useState<Session|null>(null),[identity,setIdentity]=useState<Session|null>(null),[boot,setBoot]=useState(true),[busy,setBusy]=useState(false),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[showPassword,setShowPassword]=useState(false),[mfa,setMfa]=useState(false),[code,setCode]=useState('');
- const lock=useRef(false);
- const clear=useCallback(async()=>{setSession(null);setIdentity(null);setPassword('');setCode('');setMfa(false);try{await SecureStore.deleteItemAsync(KEY);}catch{setError('Unable to clear secure storage. Clear app data before using another account.');}},[]);
- useEffect(()=>{let active=true;SecureStore.getItemAsync(KEY).then(raw=>{if(raw&&active){try{const x=JSON.parse(raw);if(validSession(x)&&x.memberships.length===1)setSession(x);else void SecureStore.deleteItemAsync(KEY);}catch{void SecureStore.deleteItemAsync(KEY);}}}).catch(()=>{if(active)setError('Secure storage is unavailable. Sign in again.');}).finally(()=>{if(active)setBoot(false);});return()=>{active=false;};},[]);
- const expire=useCallback(()=>{setError('Your session has expired. Sign in again.');void clear();},[clear]);
- async function select(i:Session,m:Membership){const w=await request<Session>('/auth/mobile/select',i.accessToken,'POST',{tenantId:m.tenantId,label:m.subdomain});if(!validSession(w)||w.memberships.length!==1||w.memberships[0].tenantId!==m.tenantId)throw new Error('Invalid workspace response.');try{await SecureStore.setItemAsync(KEY,JSON.stringify(w));}catch{setError('Secure session storage is unavailable; you will need to sign in again after closing the app.');}setIdentity(null);setSession(w);}
+ const lock=useRef(false),stored=useRef<StoredSession|null>(null),anchor=useRef(''),inflight=useRef<Promise<string>|null>(null),generation=useRef(0);
+ const clear=useCallback(async()=>{generation.current++;configureRenewal(null);stored.current=null;anchor.current='';setSession(null);setIdentity(null);setPassword('');setCode('');setMfa(false);try{await SecureStore.deleteItemAsync(KEY);}catch{setError('Unable to clear secure storage. Clear app data before using another account.');}},[]);
+ const expire=useCallback(()=>{setError('Your sign-in was revoked or is no longer valid. Sign in again.');void clear();},[clear]);
+ const renew=useCallback((token:string,force:boolean):Promise<string>=>{
+  const current=stored.current;if(!current)return Promise.reject(new ApiError(401,'Sign-in required.'));
+  if(token!==current.session.accessToken&&token!==anchor.current)return Promise.resolve(current.session.accessToken);
+  if(force&&token!==current.session.accessToken)return Promise.resolve(current.session.accessToken);
+  if(!force&&jwtExpiry(current.session.accessToken)>Date.now()+90000)return Promise.resolve(current.session.accessToken);
+  if(inflight.current)return inflight.current;
+  const g=generation.current;
+  const job=(async()=>{const before=stored.current;if(!before||generation.current!==g)throw Error('Session changed.');
+   const saved={...before,requestId:before.requestId||nonce()};await SecureStore.setItemAsync(KEY,JSON.stringify(saved));if(generation.current!==g)throw Error('Session changed.');stored.current=saved;
+   let response:unknown;try{response=await rawRequest<unknown>('/auth/mobile/refresh',undefined,'POST',{refreshToken:saved.refreshToken,requestId:saved.requestId});}catch(e){if(e instanceof ApiError&&(e.status===401||e.status===403)){if(generation.current===g)expire();throw e;}throw Error('Unable to renew sign-in. Check your connection and try again.');}
+   const next=mobileResponse(response,saved.session);if(generation.current!==g)throw Error('Session changed.');await SecureStore.setItemAsync(KEY,JSON.stringify(next));if(generation.current!==g)throw Error('Session changed.');stored.current=next;
+   if(next.session.name!==saved.session.name||next.session.memberships[0].roles!==saved.session.memberships[0].roles){anchor.current=next.session.accessToken;setSession(next.session);}
+   return next.session.accessToken;
+  })();inflight.current=job;void job.finally(()=>{if(inflight.current===job)inflight.current=null;}).catch(()=>{});return job;
+ },[expire]);
+ const install=useCallback((value:StoredSession)=>{stored.current=value;anchor.current=value.session.accessToken;configureRenewal({current:t=>!!stored.current&&(t===anchor.current||t===stored.current.session.accessToken),get:renew});setSession(value.session);},[renew]);
+ useEffect(()=>{let active=true;SecureStore.getItemAsync(KEY).then(raw=>{if(raw&&active){try{const x=JSON.parse(raw),p=unpack(x);if(p)install(p);else if(validSession(x)&&x.memberships.length===1)setSession(x);else void SecureStore.deleteItemAsync(KEY);}catch{void SecureStore.deleteItemAsync(KEY);}}}).catch(()=>{if(active)setError('Secure storage is unavailable. Sign in again.');}).finally(()=>{if(active)setBoot(false);});return()=>{active=false;configureRenewal(null);};},[install]);
+ async function select(i:Session,m:Membership){const w=await rawRequest<unknown>('/auth/mobile/select',i.accessToken,'POST',{tenantId:m.tenantId,label:m.subdomain,persistent:true});if(!validSession(w)||w.memberships.length!==1||w.memberships[0].tenantId!==m.tenantId||w.userId!==i.userId)throw new Error('Invalid workspace response.');if(isRefresh((w as Session&{refreshToken?:string}).refreshToken)){const p=mobileResponse(w,w);await SecureStore.setItemAsync(KEY,JSON.stringify(p));install(p);}else{await SecureStore.setItemAsync(KEY,JSON.stringify(w));setSession(w);}setIdentity(null);}
  async function login(){if(lock.current||!email.trim()||!password||mfa&&!/^\d{6}$/.test(code))return;lock.current=true;setBusy(true);setError('');try{const i=await request<Session>('/auth/mobile/login',undefined,'POST',{email:email.trim(),password,...(mfa?{authenticatorCode:code}:{})});if(!validSession(i))throw new Error('Restaurant account required.');setPassword('');setCode('');setMfa(false);setIdentity(i);if(i.memberships.length===1)await select(i,i.memberships[0]);}catch(e){if(e instanceof ApiError&&e.status===428){setMfa(true);setCode('');}else setError(e instanceof Error?e.message:'Sign-in failed.');}finally{lock.current=false;setBusy(false);}}
  async function choose(m:Membership){if(!identity||lock.current)return;lock.current=true;setBusy(true);setError('');try{await select(identity,m);}catch(e){setError(e instanceof Error?e.message:'Workspace access failed.');}finally{lock.current=false;setBusy(false);}}
- async function logout(){if(lock.current)return;lock.current=true;setBusy(true);let failed=false;try{const t=session?.accessToken||identity?.accessToken;if(t)await request('/auth/logout',t,'POST');}catch(e){failed=!(e instanceof ApiError&&e.status===401);}finally{await clear();setError(failed?'Signed out on this device. Server revocation could not be confirmed.':'');lock.current=false;setBusy(false);}}
+ async function logout(){if(lock.current)return;lock.current=true;setBusy(true);let failed=false;configureRenewal(null);try{if(inflight.current)await inflight.current.catch(()=>{});const p=stored.current;if(p)await rawRequest('/auth/mobile/revoke',undefined,'POST',{refreshToken:p.refreshToken});else{const t=session?.accessToken||identity?.accessToken;if(t)await rawRequest('/auth/logout',t,'POST');}}catch(e){failed=!(e instanceof ApiError&&e.status===401);}finally{await clear();setError(failed?'Signed out on this device. Server revocation could not be confirmed.':'');lock.current=false;setBusy(false);}}
  if(boot)return <SafeAreaView style={s.center}><Brand/><ActivityIndicator size="large" color={C.green}/></SafeAreaView>;
- if(session)return <Workspace key={session.accessToken} session={session} expire={expire} logout={()=>void logout()}/>;
+ if(session)return <Workspace key={session.userId+':'+session.memberships[0].tenantId+':'+session.memberships[0].roles} session={session} expire={expire} logout={()=>void logout()}/>;
  return <SafeAreaView style={s.authSafe}><StatusBar barStyle="light-content"/><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.authCanvas}>
  <View style={s.authTop}><View pointerEvents="none" style={s.decorCircle}/><View pointerEvents="none" style={s.decorCircle2}/><View style={s.authTopInner}><View style={s.brandRow}><View style={s.darkLogo}><Text style={s.brandGlyph}>o.</Text></View><View><Text style={s.darkBrand}>orvilo</Text><Text style={s.darkBrandSmall}>BUSINESS</Text></View></View><View style={s.authTopCopy}><Text style={s.authOverline}>YOUR RESTAURANT, CONNECTED.</Text><Text style={s.authHeadline}>A smoother service.{'\n'}Every shift.</Text><View style={s.authFeatureRow}>{([{icon:'receipt-text-outline',label:'Orders'},{icon:'chart-line',label:'Insights'},{icon:'account-group-outline',label:'Team'}] as {icon:IconName;label:string}[]).map(f=><View key={f.label} style={s.authFeature}><Icon name={f.icon} size={17} color="#BCDDD0"/><Text style={s.authFeatureText}>{f.label}</Text></View>)}</View></View></View></View>
  <View style={s.authPanel}><Enter><View style={s.authHeading}><Text style={s.authTitle}>{identity?'Choose workspace':'Sign in'}</Text><Text style={s.authDescription}>{identity?'Choose the restaurant you want to manage.':'Welcome to your Orvilo workspace.'}</Text></View></Enter>
