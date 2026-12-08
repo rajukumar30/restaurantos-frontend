@@ -1,0 +1,83 @@
+name: Signed mobile OTA testing
+on:
+  push:
+    branches: ["chore/bootstrap"]
+    paths: ["mobile/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: orvilo-ota-testing
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/chore/bootstrap' && vars.ORVILO_OTA_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == workflow_dispatch || "$(bash mobile/scripts/classify-update.sh "$BEFORE" "$GITHUB_SHA")" == ota ]]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+  publish:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    environment: android-ota-testing
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ORVILO_OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
+      ORVILO_EXPO_PROJECT_ID: ${{ vars.ORVILO_EXPO_PROJECT_ID }}
+      ORVILO_EXPO_OWNER: ${{ vars.ORVILO_EXPO_OWNER }}
+      ORVILO_OTA_CERT_PEM: ${{ vars.ORVILO_OTA_CERT_PEM }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Typecheck and OTA tests
+        run: |
+          npm run typecheck
+          npm run test:ota
+      - name: Prepare public certificate
+        run: bash scripts/prepare-ota.sh
+      - name: Validate and bundle Android JavaScript
+        run: npx expo export --platform android --output-dir dist-ota
+      - name: Install pinned EAS CLI
+        run: npm install --global eas-cli@28.2.0
+      - name: Publish signed testing update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          ORVILO_OTA_PRIVATE_KEY: ${{ secrets.ORVILO_OTA_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${EXPO_TOKEN:?Configure Expo access token in protected environment}"
+          : "${ORVILO_OTA_PRIVATE_KEY:?Configure OTA signing private key in protected environment}"
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/orvilo-ota.XXXXXX")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s\n' "$ORVILO_OTA_PRIVATE_KEY" > "$key"
+          unset ORVILO_OTA_PRIVATE_KEY
+          cert_pub="$(openssl x509 -in .ota/certificate.pem -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum)"
+          key_pub="$(openssl pkey -in "$key" -pubout -outform DER | sha256sum)"
+          test "$cert_pub" = "$key_pub"
+          eas update --channel orvilo-testing --platform android --environment preview --message "Orvilo ${GITHUB_SHA:0:12}" --private-key-path "$key" --non-interactive

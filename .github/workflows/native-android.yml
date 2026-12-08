@@ -1,4 +1,4 @@
-name: Native Android preview
+name: Native Android APK
 on:
   push:
     branches: ["chore/bootstrap"]
@@ -7,9 +7,37 @@ on:
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      binary: ${{ steps.plan.outputs.binary }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == push && "$OTA_ENABLED" == true && "$(bash mobile/scripts/classify-update.sh "$BEFORE" "$GITHUB_SHA")" == ota ]]; then
+            echo "binary=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "binary=true" >> "$GITHUB_OUTPUT"
+          fi
   apk:
+    needs: plan
+    if: needs.plan.outputs.binary == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      ORVILO_OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
+      ORVILO_EXPO_PROJECT_ID: ${{ vars.ORVILO_EXPO_PROJECT_ID }}
+      ORVILO_EXPO_OWNER: ${{ vars.ORVILO_EXPO_OWNER }}
+      ORVILO_OTA_CERT_PEM: ${{ vars.ORVILO_OTA_CERT_PEM }}
     defaults:
       run:
         working-directory: mobile
@@ -31,12 +59,17 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Inspect resolved Expo native dependencies
         run: npm ls expo expo-asset expo-constants expo-file-system expo-font expo-modules-core expo-modules-autolinking @expo/vector-icons --all
-      - name: Check TypeScript
-        run: npm run typecheck
+      - name: Check TypeScript and OTA configuration
+        run: |
+          npm run typecheck
+          npm run test:ota
+      - name: Prepare signed OTA configuration
+        run: bash scripts/prepare-ota.sh
       - name: Generate native Android project
         env:
           CI: '1'
         run: npx expo prebuild --platform android --clean --no-install
+      - uses: gradle/actions/setup-gradle@v4
       - name: Install SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Build standalone test APK
@@ -47,6 +80,12 @@ jobs:
           APK=android/app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK"
           unzip -l "$APK" | grep 'assets/index.android.bundle'
+          if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/orvilo-manifest.txt"
+            grep 'expo.modules.updates.EXPO_UPDATE_URL' "$RUNNER_TEMP/orvilo-manifest.txt"
+            grep 'expo.modules.updates.CODE_SIGNING_CERTIFICATE' "$RUNNER_TEMP/orvilo-manifest.txt"
+            grep 'expo.modules.updates.EXPO_RUNTIME_VERSION' "$RUNNER_TEMP/orvilo-manifest.txt"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: orvilo-native-preview-apk

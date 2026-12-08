@@ -3,6 +3,7 @@ import {ActivityIndicator,Alert,AppState,BackHandler,FlatList,KeyboardAvoidingVi
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {MaterialCommunityIcons as Icon} from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
+import {UpdateStatus} from './UpdateStatus';
 import {ApiError,request,roles,tenantPath,uuid,validSession,type Access,type Branch,type Feature,type Membership,type Session} from './api';
 
 const C={bg:'#F4F6F2',surface:'#FFFFFF',ink:'#192B23',muted:'#617269',green:'#214B39',line:'#DCE5DC',accent:'#DCEBDD',orange:'#C65A34',error:'#9E302A'};
@@ -129,7 +130,7 @@ function AppContent(){
  if(session)return <Workspace key={session.accessToken} session={session} expire={expire} logout={()=>void logout()}/>;
  return <SafeAreaView style={s.safe}><StatusBar barStyle="dark-content"/><KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.login}><Brand/><View style={s.hero}><Icon name="storefront-outline" size={40} color="#DCEBDD"/><Text style={s.heroTitle}>Your restaurant.\nIn your hands.</Text><Text style={s.heroSub}>Manage your team and service with Orvilo.</Text></View><Text style={s.title}>{identity?'Select restaurant':'Welcome back'}</Text><Text style={s.muted}>{identity?'Choose an assigned workspace.':'Sign in with your existing restaurant account.'}</Text>{error?<Banner message={error}/>:null}
  {identity?<>{identity.memberships.map(m=><Pressable disabled={busy} key={m.tenantId} onPress={()=>void choose(m)} style={s.card}><Text style={s.cardTitle}>{m.tenantName}</Text><Text style={s.muted}>{m.roles}</Text></Pressable>)}<Button title="Use another account" secondary onPress={()=>void logout()} disabled={busy}/></>:<><Field label="Email address" value={email} onChange={v=>{setEmail(v);setMfa(false);setCode('');}} email/><Field label="Password" value={password} onChange={setPassword} secret={!showPassword} maxLength={100}/><Pressable accessibilityRole="button" onPress={()=>setShowPassword(v=>!v)}><Text style={s.link}>{showPassword?'Hide':'Show'} password</Text></Pressable>{mfa&&<Field label="Authenticator code" value={code} onChange={v=>setCode(v.replace(/[^0-9]/g,''))} maxLength={6} numeric/>}<Button title={busy?'Signing in…':'Sign in securely'} disabled={busy||!email.trim()||!password} onPress={()=>void login()}/></>}
- <Text style={s.footer}>Orvilo Business · Native pilot · 0.2</Text></ScrollView></KeyboardAvoidingView></SafeAreaView>;
+ <Text style={s.footer}>Orvilo Business · Native pilot</Text>{!identity&&<UpdateStatus busy={busy}/>}</ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 function Workspace({session,expire,logout}:{session:Session;expire:()=>void;logout:()=>void}){
  const m=session.memberships[0],owner=roles(m).includes('OWNER'),base=tenantPath(session),token=session.accessToken;

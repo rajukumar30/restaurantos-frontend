@@ -2,12 +2,12 @@
   "expo": {
     "name": "Orvilo Business (pilot)",
     "slug": "orvilo-business-native",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "android": {
       "package": "com.orvilo.business.nativepreview",
-      "versionCode": 2,
+      "versionCode": 3,
       "allowBackup": false
     },
     "plugins": [
