@@ -65,7 +65,7 @@ jobs:
         run: |
           bash scripts/prepare-ota.sh
           if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
-            echo "OTA runtime: $(node scripts/ota-runtime.cjs)" >> "$GITHUB_STEP_SUMMARY"
+            echo "OTA runtime: $(node scripts/ota-runtime.cjs)" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
       - name: Generate native Android project
         env:
@@ -80,7 +80,7 @@ jobs:
       - name: Verify APK signature and bundled JavaScript
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
           unzip -l "$APK" | grep 'assets/index.android.bundle'
           if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
             "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/orvilo-manifest.txt"

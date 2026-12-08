@@ -19,6 +19,7 @@ export function UpdateStatus({busy=false}:{busy?:boolean}){
  }
  return <View style={{alignItems:'center',gap:4}}> 
   <Text style={{fontFamily:Platform.OS==='android'?'sans-serif':'System',fontSize:11,color:'#617078'}}>{Updates.isEnabled?'Testing channel · '+(Updates.isEmbeddedLaunch?'Installed build':'Downloaded update'):'App updates unavailable'}</Text>
+  {Updates.isEnabled&&<Text selectable style={{fontFamily:Platform.OS==='android'?'sans-serif':'System',fontSize:10,color:'#617078',textAlign:'center'}}>Runtime: {Updates.runtimeVersion??'unknown'}</Text>}
   {Updates.isEnabled&&<Pressable accessibilityRole="button" disabled={busy||checking} onPress={()=>void check()} style={{padding:12,opacity:(busy||checking)?0.5:1}}><Text style={{fontFamily:Platform.OS==='android'?'sans-serif':'System',color:'#173D32',fontWeight:'600',fontSize:13}}>{checking?'Checking…':'Check for updates'}</Text></Pressable>}
  </View>;
 }
