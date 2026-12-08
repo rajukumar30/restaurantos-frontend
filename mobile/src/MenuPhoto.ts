@@ -19,7 +19,7 @@ export async function pickMenuPhoto():Promise<LocalPhoto|null>{
  normalized=initial.uri;
  if(initial.width!==800||initial.height!==640)throw Error('Photo crop could not be verified.');
  for(const quality of [0.9,0.78,0.65,0.5,0.35]){
- const output=quality===0.9?initial:await manipulateAsync(normalized,[],{compress:quality,format:SaveFormat.JPEG});
+ const output: Awaited<ReturnType<typeof manipulateAsync>> = quality===0.9?initial:await manipulateAsync(initial.uri,[],{compress:quality,format:SaveFormat.JPEG});
  try{const info=await FS.getInfoAsync(output.uri);if(!info.exists||info.isDirectory||output.width!==800||output.height!==640||!Number.isFinite(info.size)||info.size<=0)throw Error('Unable to verify compressed photo.');
  if(info.size<=LIMIT&&(!best||info.size<=TARGET)){if(best&&best.uri!==normalized)await removeLocalPhoto(best);best={uri:output.uri,bytes:info.size};}
  if(best&&best.bytes<=TARGET)break;
