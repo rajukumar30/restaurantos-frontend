@@ -1,5 +1,5 @@
 import React from 'react';
-import {Text,View,Pressable,Alert} from 'react-native';
+import {Text,View,Pressable,Alert,Platform} from 'react-native';
 import * as Updates from 'expo-updates';
 
 // Only exposed before sign-in. Never restart a running restaurant service or payment.
@@ -17,8 +17,8 @@ export function UpdateStatus({busy=false}:{busy?:boolean}){
   }catch{Alert.alert('Update unavailable','Your installed version is still available. Try again later.');}
   finally{lock.current=false;setChecking(false);}
  }
- return <View style={{alignItems:'center',gap:8}}>
-  <Text style={{fontSize:12,color:'#617269'}}>{Updates.isEnabled?'Testing updates · '+(Updates.isEmbeddedLaunch?'Installed build':'Downloaded update'):'Installed build · OTA not configured'}</Text>
-  {Updates.isEnabled&&<Pressable accessibilityRole="button" disabled={busy||checking} onPress={()=>void check()} style={{padding:12,opacity:(busy||checking)?0.5:1}}><Text style={{color:'#214B39',fontWeight:'700'}}>{checking?'Checking…':'Check for updates'}</Text></Pressable>}
+ return <View style={{alignItems:'center',gap:4}}> 
+  <Text style={{fontFamily:Platform.OS==='android'?'sans-serif':'System',fontSize:11,color:'#617078'}}>{Updates.isEnabled?'Testing channel · '+(Updates.isEmbeddedLaunch?'Installed build':'Downloaded update'):'App updates unavailable'}</Text>
+  {Updates.isEnabled&&<Pressable accessibilityRole="button" disabled={busy||checking} onPress={()=>void check()} style={{padding:12,opacity:(busy||checking)?0.5:1}}><Text style={{fontFamily:Platform.OS==='android'?'sans-serif':'System',color:'#173D32',fontWeight:'600',fontSize:13}}>{checking?'Checking…':'Check for updates'}</Text></Pressable>}
  </View>;
 }
