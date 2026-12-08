@@ -29,6 +29,8 @@ jobs:
           packages: ''
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Inspect resolved Expo native dependencies
+        run: npm ls expo expo-asset expo-constants expo-file-system expo-font expo-modules-core expo-modules-autolinking @expo/vector-icons --all
       - name: Check TypeScript
         run: npm run typecheck
       - name: Generate native Android project
@@ -39,7 +41,7 @@ jobs:
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - name: Build standalone test APK
         working-directory: mobile/android
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
       - name: Verify APK signature and bundled JavaScript
         run: |
           APK=android/app/build/outputs/apk/release/app-release.apk
