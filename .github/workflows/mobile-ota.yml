@@ -68,6 +68,22 @@ jobs:
             echo "::error::Native runtime changed or is unapproved. Install and test the corresponding APK before approving this runtime."
             exit 1
           fi
+      - name: Reproduce native prebuild and verify installed runtime
+        env:
+          CI: '1'
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform android --clean --no-install
+          actual="$(node scripts/ota-runtime.cjs)"
+          echo "Post-prebuild runtime: $actual" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The approved input fingerprint is checked above. Expo prebuild mutates
+          # package.json; the running pilot reports this post-prebuild fingerprint.
+          # Fail closed rather than relabeling a bundle for an unverified runtime.
+          if [[ "$actual" != "android-fed6ec152d77bb8eb027b4e38e5e7348a0b40f3a1e0dc7666f3fb565a67e6420" ]]; then
+            echo "::error::Post-prebuild runtime does not match the installed pilot."
+            exit 1
+          fi
+          echo "ORVILO_EFFECTIVE_RUNTIME=$actual" >> "$GITHUB_ENV"
       - name: Validate and bundle Android JavaScript
         run: npx expo export --platform android --output-dir dist-ota
       - name: Create signed immutable release bundle
@@ -82,7 +98,7 @@ jobs:
           trap 'rm -f -- "$key"' EXIT
           printf '%s\n' "$ORVILO_OTA_PRIVATE_KEY" > "$key"
           unset ORVILO_OTA_PRIVATE_KEY
-          node scripts/build-signed-release.cjs "$key"
+          ORVILO_OTA_RUNTIME="$ORVILO_EFFECTIVE_RUNTIME" node scripts/build-signed-release.cjs "$key"
       - name: Publish immutable bundle and switch runtime pointer
         env:
           GH_TOKEN: ${{ github.token }}

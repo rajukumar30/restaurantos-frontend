@@ -71,6 +71,12 @@ jobs:
         env:
           CI: '1'
         run: npx expo prebuild --platform android --clean --no-install
+      - name: Record post-prebuild runtime
+        run: |
+          if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
+            echo "OTA_EFFECTIVE_RUNTIME=$(node scripts/ota-runtime.cjs)" >> "$GITHUB_ENV"
+            echo "Post-prebuild runtime: $(node scripts/ota-runtime.cjs)" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: gradle/actions/setup-gradle@v4
       - name: Install SDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
@@ -87,6 +93,8 @@ jobs:
             grep 'expo.modules.updates.EXPO_UPDATE_URL' "$RUNNER_TEMP/orvilo-manifest.txt"
             grep 'expo.modules.updates.CODE_SIGNING_CERTIFICATE' "$RUNNER_TEMP/orvilo-manifest.txt"
             grep 'expo.modules.updates.EXPO_RUNTIME_VERSION' "$RUNNER_TEMP/orvilo-manifest.txt"
+            unzip -p "$APK" assets/app.manifest > "$RUNNER_TEMP/embedded-manifest.json"
+            node -e 'const m=JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP+"/embedded-manifest.json","utf8")); if(m.runtimeVersion!==process.env.OTA_EFFECTIVE_RUNTIME)throw Error("Embedded APK runtime mismatch: "+m.runtimeVersion); console.log("Verified APK embedded runtime: "+m.runtimeVersion)'
           fi
       - uses: actions/upload-artifact@v4
         with:
