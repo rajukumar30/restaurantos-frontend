@@ -18,7 +18,8 @@ export async function rawRequest<T>(path:string,token?:string,method='GET',body?
  if(signal?.aborted)ctl.abort();else signal?.addEventListener('abort',abort,{once:true});
  const timeout=setTimeout(abort,15000);
  try{
- const r=await fetch(API+path,{method,headers:{Accept:'application/json',...(body!==undefined?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:ctl.signal,redirect:'error'});
+ const multipart=body instanceof FormData;
+ const r=await fetch(API+path,{method,headers:{Accept:'application/json',...(body!==undefined&&!multipart?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:multipart?body as FormData:JSON.stringify(body),signal:ctl.signal,redirect:'error'});
  if(!r.ok)throw new ApiError(r.status,r.status===401?'Session expired or credentials invalid.':r.status===403?'Access denied. Check your restaurant permissions.':r.status===404?'This service is unavailable.':r.status===429?'Too many requests. Try again shortly.':r.status===428?'Authenticator verification required.':'Request failed ('+r.status+'). Refresh before retrying.');
  if(r.status===204)return undefined as T;
  const p=await r.json();if(!p?.success)throw new Error('Unexpected server response.');return p.data as T;
