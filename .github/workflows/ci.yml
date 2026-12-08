@@ -24,6 +24,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install
+      - name: Test isolated OTA server
+        run: node --test ota-server/tests/*.test.cjs
       - name: Type check
         run: npm run typecheck
       - name: Verify guest and order regressions

@@ -1,0 +1,3 @@
+# Orvilo testing update server
+
+Deploy only this folder to the separate Vercel project `orvilo-business-updates` (Node 22, framework Other), not the restaurant website project. Current production alias for this isolated testing service: https://orvilo-business-updates.vercel.app. No server secrets. The client verifies signed manifest bytes and asset hashes. Server refuses invalid channel, runtime, platform or unsigned requests. Use `npm test` for protocol validation. A full signed release plus physical phone test is still required. Public GitHub release assets must contain no credentials or tenant data.
