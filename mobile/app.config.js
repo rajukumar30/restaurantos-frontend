@@ -5,13 +5,8 @@ module.exports = ({ config }) => {
   if (process.env.ORVILO_OTA_ENABLED !== 'true') {
     return { ...config, updates: { enabled: false } };
   }
-  const projectId = process.env.ORVILO_EXPO_PROJECT_ID || '';
-  const owner = process.env.ORVILO_EXPO_OWNER || '';
   const certPath = path.join(__dirname, '.ota', 'certificate.pem');
-  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(projectId) ||
-      !/^[a-zA-Z0-9_-]+$/.test(owner) || !fs.existsSync(certPath)) {
-    throw new Error('Signed OTA configuration is incomplete: project ID, owner and public certificate required.');
-  }
+  if (!fs.existsSync(certPath)) throw new Error('Signed OTA configuration is incomplete: public certificate required.');
   const { X509Certificate } = require('node:crypto');
   const cert = new X509Certificate(fs.readFileSync(certPath));
   if (cert.publicKey.asymmetricKeyType !== 'rsa' || cert.publicKey.asymmetricKeyDetails.modulusLength < 2048 ||
@@ -19,12 +14,11 @@ module.exports = ({ config }) => {
     throw new Error('OTA certificate must be a currently valid RSA certificate of at least 2048 bits.');
   }
   return {
-    ...config, owner,
-    extra: { ...config.extra, eas: { projectId } },
-    runtimeVersion: { policy: 'fingerprint' },
+    ...config,
+    runtimeVersion: require('./scripts/ota-runtime.cjs')(),
     updates: {
       enabled: true,
-      url: 'https://u.expo.dev/' + projectId,
+      url: 'https://orvilo-business-updates.vercel.app/api/manifest',
       requestHeaders: { 'expo-channel-name': 'orvilo-testing' },
       checkAutomatically: 'ON_LOAD',
       fallbackToCacheTimeout: 0,

@@ -35,8 +35,6 @@ jobs:
     timeout-minutes: 45
     env:
       ORVILO_OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
-      ORVILO_EXPO_PROJECT_ID: ${{ vars.ORVILO_EXPO_PROJECT_ID }}
-      ORVILO_EXPO_OWNER: ${{ vars.ORVILO_EXPO_OWNER }}
       ORVILO_OTA_CERT_PEM: ${{ vars.ORVILO_OTA_CERT_PEM }}
     defaults:
       run:
@@ -64,7 +62,11 @@ jobs:
           npm run typecheck
           npm run test:ota
       - name: Prepare signed OTA configuration
-        run: bash scripts/prepare-ota.sh
+        run: |
+          bash scripts/prepare-ota.sh
+          if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
+            echo "OTA runtime: $(node scripts/ota-runtime.cjs)" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Generate native Android project
         env:
           CI: '1'

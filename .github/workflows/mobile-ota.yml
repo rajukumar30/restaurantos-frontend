@@ -35,12 +35,12 @@ jobs:
     needs: plan
     if: needs.plan.outputs.publish == 'true'
     environment: android-ota-testing
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       ORVILO_OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
-      ORVILO_EXPO_PROJECT_ID: ${{ vars.ORVILO_EXPO_PROJECT_ID }}
-      ORVILO_EXPO_OWNER: ${{ vars.ORVILO_EXPO_OWNER }}
       ORVILO_OTA_CERT_PEM: ${{ vars.ORVILO_OTA_CERT_PEM }}
     defaults:
       run:
@@ -62,22 +62,31 @@ jobs:
         run: bash scripts/prepare-ota.sh
       - name: Validate and bundle Android JavaScript
         run: npx expo export --platform android --output-dir dist-ota
-      - name: Install pinned EAS CLI
-        run: npm install --global eas-cli@28.2.0
-      - name: Publish signed testing update
+      - name: Create signed immutable release bundle
         env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           ORVILO_OTA_PRIVATE_KEY: ${{ secrets.ORVILO_OTA_PRIVATE_KEY }}
+          ORVILO_OTA_RUNTIME: ${{ vars.ORVILO_OTA_RUNTIME }}
         run: |
           set -euo pipefail
-          : "${EXPO_TOKEN:?Configure Expo access token in protected environment}"
-          : "${ORVILO_OTA_PRIVATE_KEY:?Configure OTA signing private key in protected environment}"
+          : "${ORVILO_OTA_PRIVATE_KEY:?Configure protected environment signing key}"
           umask 077
           key="$(mktemp "$RUNNER_TEMP/orvilo-ota.XXXXXX")"
           trap 'rm -f -- "$key"' EXIT
           printf '%s\n' "$ORVILO_OTA_PRIVATE_KEY" > "$key"
           unset ORVILO_OTA_PRIVATE_KEY
-          cert_pub="$(openssl x509 -in .ota/certificate.pem -pubkey -noout | openssl pkey -pubin -outform DER | sha256sum)"
-          key_pub="$(openssl pkey -in "$key" -pubout -outform DER | sha256sum)"
-          test "$cert_pub" = "$key_pub"
-          eas update --channel orvilo-testing --platform android --environment preview --message "Orvilo ${GITHUB_SHA:0:12}" --private-key-path "$key" --non-interactive
+          node scripts/build-signed-release.cjs "$key"
+      - name: Publish immutable bundle and switch runtime pointer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(node -p "require('./.ota/release-info.json').tag")"
+          runtime="$(node -p "require('./.ota/release-info.json').runtime")"
+          pointer="orvilo-ota-testing-android-$runtime"
+          mapfile -t assets < <(find .ota/release -maxdepth 1 -type f ! -name current.json | sort)
+          test "${#assets[@]}" -gt 0
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Orvilo OTA $tag" --notes "Signed testing assets. Do not delete or overwrite."
+          if ! gh release view "$pointer" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$pointer" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Orvilo testing runtime $runtime" --notes "Signed update pointer"
+          fi
+          gh release upload "$pointer" .ota/release/current.json --clobber --repo "$GITHUB_REPOSITORY"

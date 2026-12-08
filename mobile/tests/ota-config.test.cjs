@@ -6,7 +6,7 @@ test('OTA is explicitly disabled unless activated',()=>{
   try{delete process.env.ORVILO_OTA_ENABLED;assert.equal(configure({config:{name:'Orvilo'}}).updates.enabled,false);}
   finally{if(prev!==undefined)process.env.ORVILO_OTA_ENABLED=prev;else delete process.env.ORVILO_OTA_ENABLED;}
 });
-test('enabled OTA rejects incomplete or invalid project configuration',()=>{
+test('enabled OTA rejects missing signing certificate',()=>{
   const keys=['ORVILO_OTA_ENABLED','ORVILO_EXPO_PROJECT_ID','ORVILO_EXPO_OWNER'];
   const prev=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
   try{process.env.ORVILO_OTA_ENABLED='true';process.env.ORVILO_EXPO_PROJECT_ID='not-a-project';delete process.env.ORVILO_EXPO_OWNER;
