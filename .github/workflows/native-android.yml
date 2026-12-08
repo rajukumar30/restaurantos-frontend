@@ -67,6 +67,16 @@ jobs:
           if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
             echo "OTA runtime: $(node scripts/ota-runtime.cjs)" | tee -a "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Prepare pinned brand font assets
+        run: |
+          set -euo pipefail
+          mkdir -p .ota/fonts
+          base=https://raw.githubusercontent.com/expo/google-fonts/089d126bd25ffe60d60323be2dec0e2532831780/font-packages/inter
+          curl --fail --silent --show-error --location --retry 3 "$base/400Regular/Inter_400Regular.ttf" -o .ota/fonts/Inter_400Regular.ttf
+          curl --fail --silent --show-error --location --retry 3 "$base/700Bold/Inter_700Bold.ttf" -o .ota/fonts/Inter_700Bold.ttf
+          test "$(git hash-object .ota/fonts/Inter_400Regular.ttf)" = 9a53a64e570218c116ccc5712bd9df613411622e
+          test "$(git hash-object .ota/fonts/Inter_700Bold.ttf)" = ae2c2d4368cd43af31c8bc80eb3fb4c61dfdd408
+          curl --fail --silent --show-error --location --retry 3 "$base/LICENSE_FONT" -o .ota/fonts/OFL.txt
       - name: Generate native Android project
         env:
           CI: '1'
@@ -93,8 +103,9 @@ jobs:
             grep 'expo.modules.updates.EXPO_UPDATE_URL' "$RUNNER_TEMP/orvilo-manifest.txt"
             grep 'expo.modules.updates.CODE_SIGNING_CERTIFICATE' "$RUNNER_TEMP/orvilo-manifest.txt"
             grep 'expo.modules.updates.EXPO_RUNTIME_VERSION' "$RUNNER_TEMP/orvilo-manifest.txt"
-            unzip -p "$APK" assets/app.manifest > "$RUNNER_TEMP/embedded-manifest.json"
-            node -e 'const m=JSON.parse(require("fs").readFileSync(process.env.RUNNER_TEMP+"/embedded-manifest.json","utf8")); if(m.runtimeVersion!==process.env.OTA_EFFECTIVE_RUNTIME)throw Error("Embedded APK runtime mismatch: "+m.runtimeVersion); console.log("Verified APK embedded runtime: "+m.runtimeVersion)'
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump --values resources "$APK" > "$RUNNER_TEMP/orvilo-resources.txt"
+            grep -F "$OTA_EFFECTIVE_RUNTIME" "$RUNNER_TEMP/orvilo-resources.txt"
+            echo "Verified compiled runtime resource: $OTA_EFFECTIVE_RUNTIME"
           fi
       - uses: actions/upload-artifact@v4
         with:

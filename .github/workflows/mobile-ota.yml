@@ -84,6 +84,16 @@ jobs:
             exit 1
           fi
           echo "ORVILO_EFFECTIVE_RUNTIME=$actual" >> "$GITHUB_ENV"
+      - name: Prepare pinned brand font assets
+        run: |
+          set -euo pipefail
+          mkdir -p .ota/fonts
+          base=https://raw.githubusercontent.com/expo/google-fonts/089d126bd25ffe60d60323be2dec0e2532831780/font-packages/inter
+          curl --fail --silent --show-error --location --retry 3 "$base/400Regular/Inter_400Regular.ttf" -o .ota/fonts/Inter_400Regular.ttf
+          curl --fail --silent --show-error --location --retry 3 "$base/700Bold/Inter_700Bold.ttf" -o .ota/fonts/Inter_700Bold.ttf
+          test "$(git hash-object .ota/fonts/Inter_400Regular.ttf)" = 9a53a64e570218c116ccc5712bd9df613411622e
+          test "$(git hash-object .ota/fonts/Inter_700Bold.ttf)" = ae2c2d4368cd43af31c8bc80eb3fb4c61dfdd408
+          curl --fail --silent --show-error --location --retry 3 "$base/LICENSE_FONT" -o .ota/fonts/OFL.txt
       - name: Validate and bundle Android JavaScript
         run: npx expo export --platform android --output-dir dist-ota
       - name: Create signed immutable release bundle

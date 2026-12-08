@@ -1,3 +1,4 @@
+import {brandFont} from './BrandFont';
 import React from 'react';
 import {ActivityIndicator,Platform,Pressable,ScrollView,StyleSheet,Text,View,type TextProps} from 'react-native';
 import {MaterialCommunityIcons as Icon} from '@expo/vector-icons';
@@ -16,7 +17,7 @@ const label=(v:unknown)=>text(v).replace(/_/g,' ').toLowerCase().replace(/^./,a=
 const date=(v:unknown)=>{const raw=text(v);if(!raw)return '—';const d=new Date(raw);return Number.isFinite(d.getTime())?d.toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'—';};
 const time=(v:unknown)=>{const d=new Date(text(v));return Number.isFinite(d.getTime())?d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'}):'—';};
 const age=(v:unknown)=>{const d=Date.parse(text(v));if(!Number.isFinite(d))return '';const m=Math.max(0,Math.floor((Date.now()-d)/60000));return m>=60?Math.floor(m/60)+'h '+m%60+'m':m+'m';};
-function T({style,...p}:TextProps){return <Text {...p} style={[z.text,style]}/>;}
+function T({style,...p}:TextProps){return <Text {...p} style={[z.text,style,brandFont(style)]}/>;}
 export function floorState(r:Row){if(r.visitId){if(r.visitStatus==='PAID'){if(r.cleaningStartedAt)return 'CLEANING';return r.graceUntil&&Date.parse(text(r.graceUntil))<=Date.now()?'CLEANING':'PAID';}if(r.visitStatus==='PAYMENT_PENDING')return 'PAYMENT';if(n(r.ready)>0)return 'READY';if(r.billRequested)return 'PAYMENT';if(n(r.newOrders)>0)return 'ORDERING';if(n(r.preparing)>0)return 'PREPARING';if(n(r.served)>0)return 'DINING';return 'SEATED';}return r.active===true?'AVAILABLE':'INACTIVE';}
 export function pickupState(r:Row){const a=rows(r.items);return a.length&&a.every(i=>i.status==='COLLECTED')?'COLLECTED':a.length&&a.every(i=>i.status==='COLLECTED'||i.status==='READY')?'READY':'PREPARING';}
 function tone(v:string){const k=v.toUpperCase();return /^(READY|SERVED|AVAILABLE|ACTIVE|ENABLED|PAID|COLLECTED|REPLIED|SETTLED|COMPLETED)$/.test(k)?{fg:'#22634B',bg:'#E5F2EB'}:/^(CANCELLED|REJECTED|SOLD_OUT|INACTIVE|FAILED|OVERDUE|CLEANING|NOT ENABLED)$/.test(k)?{fg:'#A23A39',bg:'#FBE8E7'}:/^(NEW|ACCEPTED|PREPARING|ORDERING|PAYMENT|PENDING|DUE|UNPAID|OPEN)$/.test(k)?{fg:'#865518',bg:'#FFF0DB'}:{fg:'#495F78',bg:'#EBF0F6'};}
