@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Orvilo Business Native (test)",
+    "slug": "orvilo-business-native",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.orvilo.business.nativepreview",
+      "versionCode": 1,
+      "allowBackup": false
+    },
+    "plugins": []
+  }
+}
