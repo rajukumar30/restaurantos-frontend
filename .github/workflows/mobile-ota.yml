@@ -94,6 +94,13 @@ jobs:
           test "$(git hash-object .ota/fonts/Inter_400Regular.ttf)" = 9a53a64e570218c116ccc5712bd9df613411622e
           test "$(git hash-object .ota/fonts/Inter_700Bold.ttf)" = ae2c2d4368cd43af31c8bc80eb3fb4c61dfdd408
           curl --fail --silent --show-error --location --retry 3 "$base/LICENSE_FONT" -o .ota/fonts/OFL.txt
+      - name: Prepare optimized hospitality images
+        run: |
+          set -euo pipefail
+          mkdir -p .ota/images
+          cp ../public/marketing/restaurant-service.webp ../public/marketing/paneer-tikka.webp .ota/images/
+          test "$(git hash-object .ota/images/restaurant-service.webp)" = f5d7df655aca092b94b2a671ccb571ebec8a42b2
+          test "$(git hash-object .ota/images/paneer-tikka.webp)" = bd63cf695304f63c2c52e0d6a196788e60611675
       - name: Validate and bundle Android JavaScript
         run: npx expo export --platform android --output-dir dist-ota
       - name: Create signed immutable release bundle
