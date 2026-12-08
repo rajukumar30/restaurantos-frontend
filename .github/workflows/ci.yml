@@ -1,0 +1,36 @@
+name: Frontend CI
+
+on:
+  push:
+    branches: [main, develop, "chore/**", "feature/**"]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan tracked files for secrets
+        run: |
+          set -euo pipefail
+          scan_dir=$(mktemp -d)
+          trap 'rm -rf -- "$scan_dir"' EXIT
+          git archive HEAD | tar -x -C "$scan_dir"
+          docker run --rm --network none --volume "$scan_dir:/source:ro" \
+            ghcr.io/gitleaks/gitleaks:v8.24.3 dir --redact=100 --no-banner /source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Test isolated OTA server
+        run: node --test ota-server/tests/*.test.cjs
+      - name: Type check
+        run: npm run typecheck
+      - name: Verify guest and order regressions
+        run: node --test tests/guest-theme.test.mjs tests/guest-order-progress.test.mjs tests/guest-routes.test.mjs tests/order-dates.test.mjs tests/table-catalogue.test.mjs tests/staff-directory.test.mjs tests/floor-state.test.mjs tests/checkout.test.mjs tests/guest-cart-draft.test.mjs tests/workspace-fetch.test.mjs tests/workspace-socket.test.mjs tests/workspace-transfer.test.mjs tests/identity-routing.test.mjs tests/identity-readiness.test.mjs tests/public-ui.test.mjs tests/phone-validation.test.mjs tests/android-assetlinks.test.mjs tests/audit-csv.test.mjs tests/guest-menu.test.mjs tests/pickup-tracking.test.mjs
+      - name: Lint
+        run: npm run lint
+      - name: Production build
+        run: npm run build
