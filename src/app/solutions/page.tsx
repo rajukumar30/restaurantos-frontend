@@ -1,0 +1,12 @@
+import type {Metadata} from "next";
+import Link from "next/link";
+import {UtensilsCrossed,Coffee,Store,UsersRound,ArrowRight} from "lucide-react";
+import {PublicShell,PublicIntro,PublicCTA} from "@/components/public-site";
+export const metadata:Metadata={title:"Restaurant solutions | Orvilo",description:"Explore restaurant workflows for dine-in restaurants, cafés, quick-service outlets and multi-branch teams."};
+const solutions=[
+ {Icon:UtensilsCrossed,title:"Dine-in restaurants",text:"Connect the dining room, kitchen and cashier through a single dining visit.",items:["Table-specific QR menus and ordering","Kitchen ticket status and waiter handoff","Consolidated bills for multiple rounds","Live floor and table cleaning status"]},
+ {Icon:Coffee,title:"Cafés & casual dining",text:"Give guests a simple menu experience while keeping your team informed.",items:["Branded menu with food photos and availability","Guest order tracking and offers","Staff roles and recorded payments","Popular dishes and busy-hour reporting"]},
+ {Icon:Store,title:"Quick service & cafeterias",text:"For a counter-service or pickup-based operation, tell us about your workflow during early access.",items:["Discuss menu availability and order preparation","Review payment and pickup requirements","Confirm supported service configuration before launch"]},
+ {Icon:UsersRound,title:"Multi-branch teams",text:"Organize your operations by branch and assign staff access appropriately.",items:["Branch-scoped tables, orders and staff access","Branch-level analytics and reporting","Onboarding starts with one branch; additional access requires approval"]}
+];
+export default function Solutions(){return <PublicShell path="/solutions"><main><PublicIntro eyebrow="Solutions" title="Your restaurant. Your way of working." description="Choose the service model that fits your team. We confirm supported workflows and features during early access."/><section className="marketing-wrap"><div className="public-detail-grid">{solutions.map(({Icon,title,text,items})=><article key={title}><Icon size={29}/><h2>{title}</h2><p>{text}</p><ul>{items.map(item=><li key={item}>{item}</li>)}</ul></article>)}</div><div className="public-detail-section"><h2>See how a typical dining visit works.</h2><p>From QR ordering through preparation, service and settlement.</p><Link href="/how-it-works" className="marketing-text-link">View the workflow <ArrowRight size={17}/></Link></div></section><PublicCTA/></main></PublicShell>}

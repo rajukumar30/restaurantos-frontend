@@ -1,0 +1,128 @@
+name: Native Android APK
+on:
+  push:
+    branches: ["chore/bootstrap"]
+    paths: ["mobile/**", ".github/workflows/native-android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      binary: ${{ steps.plan.outputs.binary }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" == push && "$OTA_ENABLED" == true && "$(bash mobile/scripts/classify-update.sh "$BEFORE" "$GITHUB_SHA")" == ota ]]; then
+            echo "binary=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "binary=true" >> "$GITHUB_OUTPUT"
+          fi
+  apk:
+    needs: plan
+    if: needs.plan.outputs.binary == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ORVILO_OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
+      ORVILO_OTA_CERT_PEM: ${{ vars.ORVILO_OTA_CERT_PEM }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Inspect resolved Expo native dependencies
+        run: npm ls expo expo-asset expo-constants expo-file-system expo-font expo-modules-core expo-modules-autolinking @expo/vector-icons --all
+      - name: Check TypeScript and OTA configuration
+        run: |
+          npm run typecheck
+          npm run test:ota
+      - name: Prepare signed OTA configuration
+        run: |
+          bash scripts/prepare-ota.sh
+          if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
+            echo "OTA runtime: $(node scripts/ota-runtime.cjs)" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Prepare pinned brand font assets
+        run: |
+          set -euo pipefail
+          mkdir -p .ota/fonts
+          base=https://raw.githubusercontent.com/expo/google-fonts/089d126bd25ffe60d60323be2dec0e2532831780/font-packages/inter
+          curl --fail --silent --show-error --location --retry 3 "$base/400Regular/Inter_400Regular.ttf" -o .ota/fonts/Inter_400Regular.ttf
+          curl --fail --silent --show-error --location --retry 3 "$base/700Bold/Inter_700Bold.ttf" -o .ota/fonts/Inter_700Bold.ttf
+          test "$(git hash-object .ota/fonts/Inter_400Regular.ttf)" = 9a53a64e570218c116ccc5712bd9df613411622e
+          test "$(git hash-object .ota/fonts/Inter_700Bold.ttf)" = ae2c2d4368cd43af31c8bc80eb3fb4c61dfdd408
+          curl --fail --silent --show-error --location --retry 3 "$base/LICENSE_FONT" -o .ota/fonts/OFL.txt
+      - name: Prepare optimized hospitality images
+        run: |
+          set -euo pipefail
+          mkdir -p .ota/images
+          cp ../public/marketing/restaurant-service.webp ../public/marketing/paneer-tikka.webp .ota/images/
+          test "$(git hash-object .ota/images/restaurant-service.webp)" = f5d7df655aca092b94b2a671ccb571ebec8a42b2
+          test "$(git hash-object .ota/images/paneer-tikka.webp)" = bd63cf695304f63c2c52e0d6a196788e60611675
+      - name: Generate native Android project
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --clean --no-install
+      - name: Record post-prebuild runtime
+        run: |
+          if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
+            echo "OTA_EFFECTIVE_RUNTIME=$(node scripts/ota-runtime.cjs)" >> "$GITHUB_ENV"
+            echo "Post-prebuild runtime: $(node scripts/ota-runtime.cjs)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Build standalone test APK
+        working-directory: mobile/android
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+      - name: Verify APK signature and bundled JavaScript
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK"
+          unzip -l "$APK" | grep 'assets/index.android.bundle'
+          # Verify gallery-only native photo support has not added camera or microphone permissions.
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" > "$RUNNER_TEMP/orvilo-permissions.txt"
+          if grep -E "android\.permission\.(CAMERA|RECORD_AUDIO)" "$RUNNER_TEMP/orvilo-permissions.txt"; then
+            echo "::error::Unexpected camera or microphone permission in gallery-only build"
+            exit 1
+          fi
+          if [[ "$ORVILO_OTA_ENABLED" == true ]]; then
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/orvilo-manifest.txt"
+            grep 'expo.modules.updates.EXPO_UPDATE_URL' "$RUNNER_TEMP/orvilo-manifest.txt"
+            grep 'expo.modules.updates.CODE_SIGNING_CERTIFICATE' "$RUNNER_TEMP/orvilo-manifest.txt"
+            grep 'expo.modules.updates.EXPO_RUNTIME_VERSION' "$RUNNER_TEMP/orvilo-manifest.txt"
+            "$ANDROID_HOME/build-tools/36.0.0/aapt" dump --values resources "$APK" > "$RUNNER_TEMP/orvilo-resources.txt"
+            grep -F "$OTA_EFFECTIVE_RUNTIME" "$RUNNER_TEMP/orvilo-resources.txt"
+            echo "Verified compiled runtime resource: $OTA_EFFECTIVE_RUNTIME"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orvilo-native-preview-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

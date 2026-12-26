@@ -1,0 +1,1 @@
+module.exports=(req,res)=>{res.setHeader('cache-control','no-store');res.status(200).json({service:'orvilo-mobile-updates',channel:'orvilo-testing',protocol:1,platforms:['android'],signing:'required'});};

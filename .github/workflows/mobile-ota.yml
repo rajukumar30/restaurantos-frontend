@@ -1,0 +1,163 @@
+name: Signed mobile OTA testing
+on:
+  push:
+    branches: ["chore/bootstrap"]
+    paths: ["mobile/**", ".github/workflows/mobile-ota.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: orvilo-ota-testing
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/chore/bootstrap' && vars.ORVILO_OTA_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "Every mobile change is evaluated against the approved runtime." >> "$GITHUB_STEP_SUMMARY"
+  publish:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    environment: android-ota-testing
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ORVILO_OTA_ENABLED: ${{ vars.ORVILO_OTA_ENABLED }}
+      ORVILO_OTA_CERT_PEM: ${{ vars.ORVILO_OTA_CERT_PEM }}
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Typecheck and OTA tests
+        run: |
+          npm run typecheck
+          npm run test:ota
+      - name: Prepare public certificate
+        run: bash scripts/prepare-ota.sh
+      - name: Verify approved native runtime
+        env:
+          ORVILO_OTA_RUNTIME: ${{ vars.ORVILO_OTA_RUNTIME }}
+        run: |
+          set -euo pipefail
+          runtime="$(node scripts/ota-runtime.cjs)"
+          echo "Candidate runtime: $runtime" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$runtime" != "$ORVILO_OTA_RUNTIME" ]]; then
+            echo "::error::Native runtime changed or is unapproved. Install and test the corresponding APK before approving this runtime."
+            exit 1
+          fi
+      - name: Reproduce native prebuild and verify installed runtime
+        env:
+          CI: '1'
+        run: |
+          set -euo pipefail
+          npx expo prebuild --platform android --clean --no-install
+          actual="$(node scripts/ota-runtime.cjs)"
+          echo "Post-prebuild runtime: $actual" | tee -a "$GITHUB_STEP_SUMMARY"
+          # The approved input fingerprint is checked above. Expo prebuild mutates
+          # package.json; the running pilot reports this post-prebuild fingerprint.
+          # Fail closed rather than relabeling a bundle for an unverified runtime.
+          if [[ "$actual" != "android-fed6ec152d77bb8eb027b4e38e5e7348a0b40f3a1e0dc7666f3fb565a67e6420" ]]; then
+            echo "::error::Post-prebuild runtime does not match the installed pilot."
+            exit 1
+          fi
+          echo "ORVILO_EFFECTIVE_RUNTIME=$actual" >> "$GITHUB_ENV"
+      - name: Prepare pinned brand font assets
+        run: |
+          set -euo pipefail
+          mkdir -p .ota/fonts
+          base=https://raw.githubusercontent.com/expo/google-fonts/089d126bd25ffe60d60323be2dec0e2532831780/font-packages/inter
+          curl --fail --silent --show-error --location --retry 3 "$base/400Regular/Inter_400Regular.ttf" -o .ota/fonts/Inter_400Regular.ttf
+          curl --fail --silent --show-error --location --retry 3 "$base/700Bold/Inter_700Bold.ttf" -o .ota/fonts/Inter_700Bold.ttf
+          test "$(git hash-object .ota/fonts/Inter_400Regular.ttf)" = 9a53a64e570218c116ccc5712bd9df613411622e
+          test "$(git hash-object .ota/fonts/Inter_700Bold.ttf)" = ae2c2d4368cd43af31c8bc80eb3fb4c61dfdd408
+          curl --fail --silent --show-error --location --retry 3 "$base/LICENSE_FONT" -o .ota/fonts/OFL.txt
+      - name: Prepare optimized hospitality images
+        run: |
+          set -euo pipefail
+          mkdir -p .ota/images
+          cp ../public/marketing/restaurant-service.webp ../public/marketing/paneer-tikka.webp .ota/images/
+          test "$(git hash-object .ota/images/restaurant-service.webp)" = f5d7df655aca092b94b2a671ccb571ebec8a42b2
+          test "$(git hash-object .ota/images/paneer-tikka.webp)" = bd63cf695304f63c2c52e0d6a196788e60611675
+      - name: Validate and bundle Android JavaScript
+        run: npx expo export --platform android --output-dir dist-ota
+      - name: Create signed immutable release bundle
+        env:
+          ORVILO_OTA_PRIVATE_KEY: ${{ secrets.ORVILO_OTA_PRIVATE_KEY }}
+          ORVILO_OTA_RUNTIME: ${{ vars.ORVILO_OTA_RUNTIME }}
+        run: |
+          set -euo pipefail
+          : "${ORVILO_OTA_PRIVATE_KEY:?Configure protected environment signing key}"
+          umask 077
+          key="$(mktemp "$RUNNER_TEMP/orvilo-ota.XXXXXX")"
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s\n' "$ORVILO_OTA_PRIVATE_KEY" > "$key"
+          unset ORVILO_OTA_PRIVATE_KEY
+          ORVILO_OTA_RUNTIME="$ORVILO_EFFECTIVE_RUNTIME" node scripts/build-signed-release.cjs "$key"
+      - name: Publish immutable bundle and switch runtime pointer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$(node -p "require('./.ota/release-info.json').tag")"
+          runtime="$(node -p "require('./.ota/release-info.json').runtime")"
+          pointer="orvilo-ota-testing-android-$runtime"
+          mapfile -t assets < <(find .ota/release -maxdepth 1 -type f ! -name current.json | sort)
+          test "${#assets[@]}" -gt 0
+          gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Orvilo OTA $tag" --notes "Signed testing assets. Do not delete or overwrite."
+          if ! gh release view "$pointer" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$pointer" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "Orvilo testing runtime $runtime" --notes "Signed update pointer"
+          fi
+          gh release upload "$pointer" .ota/release/current.json --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Verify anonymous production OTA delivery
+        run: |
+          set -euo pipefail
+          runtime="$(node -p "require('./.ota/release-info.json').runtime")"
+          expected="$(node -p "require('./.ota/release-info.json').id")"
+          for attempt in 1 2 3 4 5; do
+            code="$(curl --silent --show-error --connect-timeout 10 --max-time 30 -D "$RUNNER_TEMP/ota-response-headers" -o "$RUNNER_TEMP/ota-manifest" -w '%{http_code}' -H 'expo-protocol-version: 1' -H 'expo-platform: android' -H "expo-runtime-version: $runtime" -H 'expo-channel-name: orvilo-testing' -H 'expo-expect-signature: keyid="main", alg="rsa-v1_5-sha256"' -H 'accept: application/expo+json' https://orvilo-business-updates.vercel.app/api/manifest)" || code=000
+            if [[ "$code" == 200 ]] && jq -e --arg id "$expected" --arg runtime "$runtime" '.id==$id and .runtimeVersion==$runtime' "$RUNNER_TEMP/ota-manifest" >/dev/null; then break; fi
+            echo "Manifest attempt $attempt: HTTP $code (expected new update)"
+            sleep 8
+          done
+          test "$code" = 200
+          node -e '
+            const fs=require("fs"),crypto=require("crypto");
+            const dir=process.env.RUNNER_TEMP;
+            const bytes=fs.readFileSync(dir+"/ota-manifest");
+            const headers=fs.readFileSync(dir+"/ota-response-headers","utf8");
+            const sig=headers.match(/^expo-signature:.*?sig="([^"]+)"/mi)?.[1];
+            const cert=fs.readFileSync(".ota/certificate.pem");
+            const release=require("./.ota/release-info.json");
+            const m=JSON.parse(bytes);
+            if(!sig||m.id!==release.id||m.runtimeVersion!==release.runtime||!crypto.verify("RSA-SHA256",bytes,cert,Buffer.from(sig,"base64")))throw Error("Public manifest signature or identity mismatch");
+            fs.writeFileSync(dir+"/ota-asset-list",JSON.stringify([m.launchAsset,...m.assets]));
+          '
+          node -e '
+            const fs=require("fs"),crypto=require("crypto");
+            const assets=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/ota-asset-list"));
+            (async()=>{for(const a of assets){const r=await fetch(a.url,{signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error("Asset unavailable: "+r.status);const b=Buffer.from(await r.arrayBuffer());if(crypto.createHash("sha256").update(b).digest("base64url")!==a.hash)throw Error("Asset integrity mismatch");}console.log("Verified "+assets.length+" public assets");})().catch(e=>{console.error(e.message);process.exit(1)});
+          '
+          echo "Verified public signed manifest and assets for $runtime" >> "$GITHUB_STEP_SUMMARY"
