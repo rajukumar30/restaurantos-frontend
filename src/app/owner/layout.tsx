@@ -4,7 +4,7 @@ import {OwnerServiceContext} from "@/lib/owner-service-context";
 import {readRestaurantServiceType, type RestaurantServiceType} from "@/lib/restaurant-service-type";
 import {usePathname,useRouter} from "next/navigation";
 import {useEffect,useState} from "react";
-import {TrendingUp,MessageSquare,Tag,Heart,LayoutDashboard,ChefHat,UtensilsCrossed,Smartphone,Users,Menu,X,LogOut,Sparkles,ShieldCheck,ReceiptText,Palette} from "lucide-react";
+import {TrendingUp,MessageSquare,Tag,Heart,LayoutDashboard,ChefHat,UtensilsCrossed,Smartphone,Users,Menu,X,LogOut,Sparkles,ShieldCheck,ReceiptText,Palette,KeyRound} from "lucide-react";
 import "./owner.css";
 import {useSessionGuard,isSessionExpired,clearSessionAndRedirect,signOutWorkspace,workspaceSessionMatchesHost} from "@/lib/session-guard";
 const API=process.env.NEXT_PUBLIC_API_BASE_URL??"https://krlio-g5egfgctbteadvc4.westus3-01.azurewebsites.net";
@@ -70,6 +70,7 @@ export default function OwnerLayout({children}:{children:React.ReactNode}){
   <div className="mx-4 mb-8 rounded-2xl border border-white/10 bg-white/[.06] p-3"><div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.13em] text-[#aebdb2]"><span className="h-2 w-2 rounded-full bg-[#74c999]"/>Restaurant workspace</div><p className="mt-2 truncate text-sm font-semibold">{restaurant}</p><p className="mt-1 truncate text-xs text-[#aebdb2]">{branch}</p></div>
   <nav className="min-h-0 flex-1 overflow-y-auto px-3" aria-label="Main navigation"><p className="px-4 pb-3 text-[10px] font-bold uppercase tracking-[.17em] text-[#879b8e]">Workspace</p>{visibleNavigation.map(({href,label,icon:Icon})=><Link key={href} href={href} onClick={()=>setOpen(false)} aria-current={active(href)?"page":undefined} className={`mb-1 flex items-center gap-3 rounded-xl px-4 py-3 text-[13px] font-semibold transition-colors ${active(href)?"bg-[#e7764c] text-white":"text-[#b9c7bb] hover:bg-white/10 hover:text-white"}`}><Icon size={18}/>{label}</Link>)}{featureError&&<p role="status" className="mx-3 mt-3 rounded-lg bg-amber-950/40 p-3 text-xs text-amber-100">{featureError} <Link href="/owner/features" className="underline">View plan</Link></p>}</nav>
   <div className="m-4 rounded-2xl bg-[#29392f] p-4"><div className="flex items-center gap-2 text-xs font-bold text-[#e4f0e6]"><Sparkles size={15} className="text-[#efad7e]"/>Orvilo</div><p className="mt-2 text-xs leading-5 text-[#b3c5b7]">A clearer view of your restaurant, every day.</p></div>
+  <Link href="/owner/password" onClick={()=>setOpen(false)} aria-current={pathname==="/owner/password"?"page":undefined} className="mx-4 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-[#d7dfd8] hover:bg-white/10"><KeyRound size={17}/>Change password</Link>
   <button onClick={logout} className="mx-4 mb-5 flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm text-[#d7dfd8] hover:bg-white/10"><LogOut size={17}/>Sign out</button>
  </aside>
  <div className="min-w-0 flex-1">

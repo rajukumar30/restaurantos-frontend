@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import {useSessionGuard,isSessionExpired,clearSessionAndRedirect,signOutWorkspace,workspaceSessionMatchesHost} from "@/lib/session-guard";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Building2, ChartColumnIncreasing, ChefHat, LayoutDashboard, LogOut, Menu, PlusCircle, Settings2, ShieldCheck, X, Users, Activity, Headphones, Bell, ScrollText, SlidersHorizontal, Package, Wallet } from "lucide-react";
+import { Building2, ChartColumnIncreasing, ChefHat, LayoutDashboard, LogOut, Menu, PlusCircle, Settings2, ShieldCheck, X, Users, Activity, Headphones, Bell, ScrollText, SlidersHorizontal, Package, Wallet, KeyRound } from "lucide-react";
 
 const groups = [
   {label:"OVERVIEW",items:[
@@ -76,7 +76,7 @@ export default function PlatformAdminLayout({children}:{children:ReactNode}) {
           })}
         </div>)}
       </nav>
-      <div className="border-t border-[#eee9e0] p-4"><button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[#8c4035] hover:bg-red-50"><LogOut size={19}/> Sign out</button></div>
+      <div className="border-t border-[#eee9e0] p-4"><Link href="/admin/password" aria-current={pathname==="/admin/password"?"page":undefined} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[#55594f] hover:bg-[#f7f4ec]"><KeyRound size={19}/> Change password</Link><button type="button" onClick={logout} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold text-[#8c4035] hover:bg-red-50"><LogOut size={19}/> Sign out</button></div>
     </aside>
     <div className="min-w-0 lg:pl-[260px]"><div className="mx-auto max-w-7xl">{children}</div></div>
   </div>;

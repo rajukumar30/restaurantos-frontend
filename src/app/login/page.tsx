@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { LockKeyhole, Mail, Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -19,6 +19,8 @@ export default function LoginPage() {
   const [showPassword,setShowPassword] = useState(false);
   const [needsAuthenticator, setNeedsAuthenticator] = useState(false);
   const [authenticatorCode, setAuthenticatorCode] = useState("");
+  const [passwordChanged, setPasswordChanged] = useState(false);
+  useEffect(()=>setPasswordChanged(new URLSearchParams(window.location.search).get("reason")==="password-changed"),[]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -98,6 +100,7 @@ export default function LoginPage() {
       <section className="marketing-form">
         <h1>Sign in to Orvilo.</h1>
         <p className="mt-3 mb-6 text-sm text-[#505b4f]">Use your restaurant workspace credentials.</p>
+          {passwordChanged&&<p role="status" className="mb-5 rounded-xl bg-[#eaf2e9] px-4 py-3 text-sm">Password changed. Sign in with your new password.</p>}
           <form onSubmit={submit} className="space-y-5">
             <label className="block"><span className="text-sm font-semibold text-[#42463e]">Email address</span><span className="mt-2 flex items-center gap-3 rounded-xl border border-[#dedbd3] bg-[#fdfcf9] px-4 focus-within:border-[#d56a45] focus-within:ring-2 focus-within:ring-[#f7e2d8]"><Mail size={18} className="shrink-0 text-[#878b80]"/><input type="email" required maxLength={255} autoComplete="email" value={email} onChange={e=>{setEmail(e.target.value);setNeedsAuthenticator(false);setAuthenticatorCode("");}} placeholder="you@restaurant.com" className="min-w-0 w-full bg-transparent py-3.5 text-base outline-none"/></span></label>
             <label className="block"><span className="text-sm font-semibold text-[#42463e]">Password</span><span className="mt-2 flex items-center gap-3 rounded-xl border border-[#dedbd3] bg-[#fdfcf9] px-4 focus-within:border-[#d56a45] focus-within:ring-2 focus-within:ring-[#f7e2d8]"><LockKeyhole size={18} className="shrink-0 text-[#878b80]"/><input type={showPassword?"text":"password"} required maxLength={100} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" className="min-w-0 w-full bg-transparent py-3.5 text-base outline-none"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)} className="shrink-0 p-1 text-[#77796f] hover:text-[#171916]">{showPassword?<EyeOff size={19}/>:<Eye size={19}/>}</button></span></label>
@@ -113,7 +116,8 @@ export default function LoginPage() {
             {error && <p role="alert" className="rounded-xl bg-[#fbede7] px-4 py-3 text-sm text-[#a7442a]">{error}</p>}
             <button disabled={loading} className="marketing-button w-full disabled:cursor-wait disabled:opacity-65">{loading?"Signing in…":"Sign in"}</button>
           </form>
-        <p className="mt-5 text-sm text-[#505b4f]">New restaurant? <Link className="font-bold underline" href="/join">Apply for early access</Link>.</p>
+        <p className="mt-5 text-sm"><Link className="font-bold underline" href="/forgot-password">Forgot your password?</Link></p>
+        <p className="mt-3 text-sm text-[#505b4f]">New restaurant? <Link className="font-bold underline" href="/join">Apply for early access</Link>.</p>
         <p className="mt-3 text-sm text-[#505b4f]">Staff can request access from their restaurant owner.</p>
       </section>
   </main></PublicShell>;

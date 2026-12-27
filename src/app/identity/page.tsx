@@ -11,7 +11,7 @@ async function post(path:string,body:unknown,token?:string){
  return {response,payload:await response.json().catch(()=>null)};
 }
 export default function IdentityPage(){
- const [session,setSession]=useState<IdentitySession|null>(null),[ready,setReady]=useState(false),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[show,setShow]=useState(false),[mfa,setMfa]=useState(false),[code,setCode]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [session,setSession]=useState<IdentitySession|null>(null),[ready,setReady]=useState(false),[email,setEmail]=useState(""),[password,setPassword]=useState(""),[show,setShow]=useState(false),[mfa,setMfa]=useState(false),[code,setCode]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const started=useRef(false),initial=useRef(false);
  const request=useRef<{label:string;state:string;challenge:string}|null>(null);
  async function open(choice:WorkspaceChoice, current:IdentitySession){
@@ -44,7 +44,9 @@ export default function IdentityPage(){
   if(q.has("workspace")&&!request.current)setError("Invalid workspace request. Sign in to select a workspace.");
   let saved:IdentitySession|null=null;
   try{saved=JSON.parse(localStorage.getItem(identityKey)??"null");}catch{}
-  const signout=new URLSearchParams(window.location.hash.slice(1)).get("signedOut");
+  const fragment=new URLSearchParams(window.location.hash.slice(1));
+  const signout=fragment.get("signedOut");
+  if(fragment.get("reason")==="password-changed")setNotice("Password changed. Sign in with your new password.");
   if(signout&&saved&&tokenClaims(saved.accessToken).jti===signout){localStorage.removeItem(identityKey);saved=null;}
   if(signout)window.history.replaceState(null,"",window.location.pathname+window.location.search);
   if(isIdentitySession(saved)){setSession(saved);continueSession(saved);}else localStorage.removeItem(identityKey);
@@ -83,12 +85,13 @@ export default function IdentityPage(){
    <h2 className="mt-3 text-3xl font-semibold tracking-tight">{session?"Choose your workspace":"Welcome back"}</h2>
    <p className="mt-2 text-sm text-[#66736a]">{session?session.name+" · "+session.email:"Sign in with your restaurant account."}</p>
    {error&&<p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+   {notice&&!session&&!error&&<p role="status" className="mt-4 rounded-xl bg-[#eaf2e9] p-3 text-sm">{notice}</p>}
    {session?<div className="mt-6 space-y-3">{workspaceChoices(session).map(choice=><button disabled={busy} key={choice.label} onClick={()=>void open(choice,session)} className="flex w-full items-center gap-3 rounded-xl border p-4 text-left hover:border-[#d56a45] disabled:opacity-50"><Building2 className="shrink-0 text-[#b85d3e]" size={21}/><span className="min-w-0 flex-1"><strong className="block truncate text-sm">{choice.name}</strong><small className="text-[#66736a]">{choice.roles}</small></span><ArrowRight size={18}/></button>)}<button disabled={busy} onClick={()=>void signout()} className="mt-4 text-sm font-semibold underline">Sign out or use a different account</button></div>:<form onSubmit={submit} className="mt-7 space-y-5">
     <label className="block text-sm font-semibold">Email address<input required type="email" autoComplete="username" maxLength={255} value={email} onChange={e=>{setEmail(e.target.value);setMfa(false);setCode("");}} className={field} placeholder="you@restaurant.com"/></label>
     <label className="block text-sm font-semibold">Password<span className="relative block"><input required type={show?"text":"password"} autoComplete="current-password" maxLength={100} value={password} onChange={e=>setPassword(e.target.value)} className={field+" pr-12"} placeholder="Enter your password"/><button type="button" aria-label={show?"Hide password":"Show password"} onClick={()=>setShow(!show)} className="absolute right-4 top-5 text-[#69746b]">{show?<EyeOff size={18}/>:<Eye size={18}/>}</button></span></label>
     {mfa&&<label className="block text-sm font-semibold">Authenticator code<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,""))} className={field}/></label>}
     <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1b2b23] py-3.5 text-sm font-semibold text-white disabled:opacity-50"><LockKeyhole size={17}/>{busy?"Signing in…":"Sign in securely"}</button>
-   </form>}
+   <p className="text-center text-sm"><a className="font-semibold underline" href={platformOrigin+"/forgot-password"}>Forgot your password?</a></p></form>}
    <p className="mt-7 border-t pt-5 text-xs text-[#66736a]">Need access? Contact your restaurant administrator. <a href={platformOrigin} className="underline">Back to Orvilo</a></p>
   </div></section>
  </main>;

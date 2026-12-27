@@ -3,6 +3,7 @@ import {OwnerServiceContext} from "@/lib/owner-service-context";
 import IndiaPhoneInput from "@/components/ui/india-phone-input";
 import {validIndianPhone} from "@/lib/phone-validation";
 import OrviloSelect from "@/components/ui/orvilo-select";
+import StaffPasswordReset from "@/components/staff-password-reset";
 import {workspaceFetch} from "@/lib/workspace-fetch";
 
 import {useCallback,useContext,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from "react";
@@ -71,6 +72,8 @@ export default function StaffPage(){
    onChange={e=>setDraft(value=>({...value,canRecordManualPayment:e.target.checked}))}/>
   <span>Allow recording table payments<span className="mt-1 block text-xs font-normal text-[#657168]">Start checkout and record payments received by cash, UPI or card at this branch.</span></span>
  </label>}
+ {editor.item&&<StaffPasswordReset key={editor.item.userId} name={editor.item.name} disabled={saving}
+  onReset={async password=>{await request("/staff/"+encodeURIComponent(editor.item!.userId)+"/password",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({branchId,temporaryPassword:password})});}}/>}
  <p className="rounded-lg bg-[#edf0e9] p-3 text-xs text-[#455348]">{editor.item?"Changes affect this staff account. Email and branch assignment remain unchanged.":"The account is created for the selected branch with the chosen role."}</p>{formError&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-800">{formError}</p>}</form></Drawer>}
  </main>;
 }

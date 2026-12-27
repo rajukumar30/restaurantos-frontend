@@ -32,7 +32,7 @@ export function workspaceSessionMatchesHost(token:string, raw:string|null):boole
    memberships[0]?.subdomain===label&&memberships[0]?.tenantId===claims.workspaceTenant;
  }catch{return false;}
 }
-export async function signOutWorkspace():Promise<void>{
+export async function signOutWorkspace(reason?:"password-changed"):Promise<void>{
  const token=localStorage.getItem(KEY);
  const source=token?tokenClaims(token).workspaceSource:undefined;
  if(identityEnabled&&source&&workspaceLabel(window.location.hostname)){
@@ -41,11 +41,11 @@ export async function signOutWorkspace():Promise<void>{
    if(!res.ok&&res.status!==401)throw new Error("Logout not confirmed");
   }catch{window.alert("Could not confirm centralized sign-out. Please reconnect and try again.");return;}
   clearWorkspaceSession();
-  window.location.replace(identityOrigin+"/login#"+new URLSearchParams({signedOut:source}).toString());
+  window.location.replace(identityOrigin+"/login#"+new URLSearchParams({signedOut:source,...(reason?{reason}:{})}).toString());
   return;
  }
  endWorkspaceSession();
- window.location.replace("/login");
+ window.location.replace("/login"+(reason?"?reason="+reason:""));
 }
 export function endWorkspaceSession(){
  const token=localStorage.getItem(KEY);
