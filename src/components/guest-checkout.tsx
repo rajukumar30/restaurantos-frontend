@@ -4,6 +4,8 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {ReceiptText,RefreshCw} from "lucide-react";
 import {GuestPaymentLayout,GuestPaymentMethods} from "@/components/guest-payment-layout";
 import GuestReceiptActions from "@/components/guest-receipt-actions";
+import BillGstLines from "@/components/bill-gst";
+import {amountDue} from "@/lib/gst";
 import GuestOffers from "@/components/guest-offers";
 import {useGuestServiceEvents} from "@/lib/realtime/use-guest-service-events";
 import {money,upiUri,readCheckout,type BillDetail} from "@/lib/checkout";
@@ -38,14 +40,15 @@ export default function GuestCheckout({qrToken,tableId,sessionToken,onSessionChe
  const reportable=Array.from(new Set(detail?.items.map(i=>i.orderNumber)??[])).filter(n=>!disputes.some(d=>d.orderNumber===n));
  const btn="w-full rounded-xl border p-3 text-sm font-bold";
  const primary=btn+" bg-[var(--guest-primary)] text-[var(--guest-primary-text)]";
- return <section className="mb-4 rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] p-4"><div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 font-bold"><ReceiptText size={18}/> {paid?"Current visit receipt":"Your table bill"}</h2><p className="mt-1 text-xs text-[var(--guest-muted)]">{b?b.orderCount+" orders · "+b.tableName:"Consolidated visit"}</p></div>{b&&<strong className="text-lg">{money(paid?b.total:b.due)}</strong>}</div>{error&&!open&&<p role="alert" className="mt-2 text-xs text-[var(--guest-danger)]">{error}</p>}<button className={primary+" mt-3"} onClick={()=>{setOpen(true);void load();}}>{paid?"View receipt":"View bill & payment"}</button>
+ return <section className="mb-4 rounded-[var(--guest-radius)] border bg-[var(--guest-surface)] p-4"><div className="flex items-center justify-between gap-3"><div><h2 className="flex items-center gap-2 font-bold"><ReceiptText size={18}/> {paid?"Current visit receipt":"Your table bill"}</h2><p className="mt-1 text-xs text-[var(--guest-muted)]">{b?b.orderCount+" orders · "+b.tableName:"Consolidated visit"}</p></div>{b&&<strong className="text-lg">{money(paid?b.total:amountDue(b,detail.gst))}</strong>}</div>{error&&!open&&<p role="alert" className="mt-2 text-xs text-[var(--guest-danger)]">{error}</p>}<button className={primary+" mt-3"} onClick={()=>{setOpen(true);void load();}}>{paid?"View receipt":"View bill & payment"}</button>
  {open&&<div className="fixed inset-0 z-[65] flex items-end justify-center bg-[var(--guest-overlay)] sm:items-center sm:p-4" onClick={()=>{if(!busy)setOpen(false);}}><section role="dialog" aria-modal="true" aria-label="Table bill payment" className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-[var(--guest-surface)] p-4 sm:rounded-[var(--guest-radius)]" onClick={e=>e.stopPropagation()}>
  <GuestPaymentLayout items={detail?.items.map((item,index)=>({id:String(index),name:item.itemName,quantity:item.quantity,total:Math.round(Number(item.lineTotal)*100),description:item.orderNumber}))??[]}
-  title={paid?"Payment receipt":"Payment"} totalLabel={paid?"Amount paid":"Total to pay"} total={b?Math.round(Number(paid?b.total:b.due)*100):null}
+  title={paid?"Payment receipt":"Payment"} totalLabel={paid?"Amount paid":"Total to pay"} total={b?Math.round((paid?Number(b.total):amountDue(b,detail.gst))*100):null}
   onBack={()=>setOpen(false)} busy={busy} emptyMessage="Loading your bill…"
   summary={b&&<div className="space-y-2"><p className="text-xs text-[var(--guest-muted)]">{b.billNumber} · {b.tableName} · {b.orderCount} orders</p>
    {detail.discount&&<><div className="flex justify-between"><span>Subtotal</span><b>{money(detail.discount.subtotal)}</b></div><div className="flex justify-between"><span>Coupon {detail.discount.code}</span><b>−{money(detail.discount.amount)}</b></div></>}
-   <div className="flex justify-between"><span>Bill total</span><b>{money(b.total)}</b></div><div className="flex justify-between"><span>Recorded payments</span><b>{money(b.paid)}</b></div>
+   <BillGstLines gst={detail.gst}/>
+   <div className="flex justify-between"><span>{detail.gst&&!detail.gst.applied?"Bill before GST":"Bill total"}</span><b>{money(b.total)}</b></div><div className="flex justify-between"><span>Recorded payments</span><b>{money(b.paid)}</b></div>
   </div>}>
   {paid&&b&&<GuestReceiptActions key={b.visitId} endpoint={url.replace(/\/bill$/, "/receipt-link")}
     token={sessionToken} header="X-Dining-Session" feedbackReady/>}

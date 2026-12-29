@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Minus, Plus, ShoppingBag } from "lucide-react";
 import type { GuestDish } from "./guest-dish-card";
+import { gstOnTop } from "@/lib/gst";
 
 export function GuestCartBar({
   count,
@@ -53,6 +54,7 @@ export function GuestCart({
   disabled,
   onSubmit,
   submitLabel,
+  gstRate,
 }: {
   locationLabel?: string;
   cartItems: GuestDish[];
@@ -66,7 +68,9 @@ export function GuestCart({
   disabled?: boolean;
   onSubmit: () => void;
   submitLabel: string;
+  gstRate?: number | null;
 }) {
+  const gst = gstOnTop(Math.round(total * 100), gstRate) / 100;
   const cartBlocked = cartItems.some((item) => item.available === false);
   return (
     <div
@@ -165,6 +169,21 @@ export function GuestCart({
           <span>Item total</span>
           <span>₹{total.toFixed(2)}</span>
         </div>
+        {gst > 0 && (
+          <div className="mt-2 space-y-2 text-sm">
+            <p className="flex justify-between">
+              <span>GST ({Number(gstRate)}%)</span>
+              <span>₹{gst.toFixed(2)}</span>
+            </p>
+            <p className="flex justify-between font-bold">
+              <span>Total with GST</span>
+              <span>₹{(total + gst).toFixed(2)}</span>
+            </p>
+            <p className="text-xs text-[var(--guest-muted)]">
+              A coupon lowers the price first, then GST is added.
+            </p>
+          </div>
+        )}
         {children}
         {error && (
           <p

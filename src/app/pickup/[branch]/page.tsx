@@ -20,9 +20,10 @@ import {readGuestDraft} from "@/lib/guest-cart-draft";
 import {guestViewFromUrl, trackingOrderFromUrl, type GuestView} from "@/lib/guest-routes";
 import {brandStyle, resolveBranding, validColor, type Branding} from "@/lib/guest-branding";
 import {PickupError, pickupApi, pickupIsCollected, pickupMoney, pickupRequest, pickupTrackingRequest, type PickupOrder, type PickupQuote} from "@/lib/pickup";
+import {gstOnTop} from "@/lib/gst";
 import {razorpayLoader, supportedUpiApps, type CustomUpiCheckout, type UpiAppCode} from "@/lib/pickup-upi";
 
-type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]};
+type Menu = {restaurantName: string; branchName: string; branding?: Branding; categories: GuestMenuCategory[]; gstExtraRate?: number | null};
 type Choice = {itemId: string; quantity: number};
 type Checkout = {keyId: string; gatewayOrderId: string; amountPaise: number; paid: boolean};
 type Session = {token: string; items: Choice[]; notes?: string; confirmationPending?: boolean; quote?: PickupQuote};
@@ -334,11 +335,14 @@ function PickupGuest({branch}: {branch: string}) {
   const cartItems = items.filter(item => visibleCart[item.id] > 0);
   const count = cartItems.reduce((quantity, item) => quantity + cart[item.id], 0);
   const total = guestCartTotalPaise(cart, cartItems);
+  const payable = total + gstOnTop(total, menu?.gstExtraRate);
   const quoteKey = JSON.stringify([contact?.phone, historyAuth.session?.accessToken ?? null,
     cartItems.map(item => [item.id, cart[item.id], item.price]).sort((a,b) => String(a[0]).localeCompare(String(b[0])))]);
   const activeQuote = pricedCoupon?.cart === quoteKey ? pricedCoupon.quote : null;
   const couponNeedsReview = !session && !!pricedCoupon && !activeQuote;
   const displayedDiscount = tracking?.discountPaise ?? session?.quote?.discountPaise ?? activeQuote?.discountPaise ?? 0;
+  const displayedGst = tracking ? tracking.gstPaise ?? 0
+    : session?.quote ? session.quote.gstPaise ?? 0 : activeQuote ? activeQuote.gstPaise ?? 0 : payable - total;
   const displayedCode = tracking?.couponCode ?? session?.quote?.couponCode ?? activeQuote?.couponCode;
   const selectedDish = items.find(item => item.id === dishId);
   const branding = resolveBranding(menu);
@@ -441,7 +445,7 @@ function PickupGuest({branch}: {branch: string}) {
 
   async function preparePayment() {
     if (!contact || menuIssue || couponNeedsReview || couponBusy) return null;
-    const shownAmount = tracking?.amountPaise ?? checkoutTotal ?? session?.quote?.amountPaise ?? activeQuote?.amountPaise ?? total;
+    const shownAmount = tracking?.amountPaise ?? checkoutTotal ?? session?.quote?.amountPaise ?? activeQuote?.amountPaise ?? payable;
     const next = session ?? {
       token: Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join(""),
       items: cartItems.map(item => ({itemId: item.id, quantity: cart[item.id]})),
@@ -657,7 +661,7 @@ function PickupGuest({branch}: {branch: string}) {
     onOpen: (item: GuestDish) => setDishId(item.id), onChange: change,
     selfService: true, readOnly: cartLocked,
   };
-  const paymentTotal = tracking?.amountPaise ?? checkoutTotal ?? session?.quote?.amountPaise ?? activeQuote?.amountPaise ?? (count > 0 ? total : null);
+  const paymentTotal = tracking?.amountPaise ?? checkoutTotal ?? session?.quote?.amountPaise ?? activeQuote?.amountPaise ?? (count > 0 ? payable : null);
   function backToCart() {
     navigate("menu");
     if (count > 0) setShowCart(true);
@@ -699,9 +703,14 @@ function PickupGuest({branch}: {branch: string}) {
         <PickupPayment items={paymentItems} total={paymentTotal}
         busy={busy}
         canPay={!!menu && !menuIssue && !couponNeedsReview && !couponBusy && (!!session || (count > 0 && !cartItems.some(item => item.available === false)))}
-        couponSummary={displayedDiscount > 0 && <p className="flex justify-between gap-3 text-sm">
-          <span>Promo code {displayedCode}</span><strong>−{pickupMoney(displayedDiscount)}</strong>
-        </p>}
+        couponSummary={(displayedDiscount > 0 || displayedGst > 0) && <>
+          {displayedDiscount > 0 && <p className="flex justify-between gap-3 text-sm">
+            <span>Promo code {displayedCode}</span><strong>−{pickupMoney(displayedDiscount)}</strong>
+          </p>}
+          {displayedGst > 0 && <p className="flex justify-between gap-3 text-sm">
+            <span>GST</span><strong>{pickupMoney(displayedGst)}</strong>
+          </p>}
+        </>}
         couponForm={!session && count > 0 && <form className="panel mb-4 p-4" onSubmit={event => {event.preventDefault(); void applyCoupon();}}>
           <label className="text-sm font-semibold" htmlFor="pickup-promo-code">Promo code</label>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -766,6 +775,7 @@ function PickupGuest({branch}: {branch: string}) {
               </li>)}
             </ul>
             {!!tracking.discountPaise && <p className="mt-3 text-sm">Promo code {tracking.couponCode} · −{pickupMoney(tracking.discountPaise)}</p>}
+            {!!tracking.gstPaise && <p className="mt-3 text-sm">GST · {pickupMoney(tracking.gstPaise)}</p>}
             <p className="mt-4 font-bold">Total {pickupMoney(tracking.amountPaise)}</p>
           </>}
           {!paid && <p className="mt-3 text-sm text-[var(--guest-muted)]">{paymentNotice ? paymentNotice + " " : ""}The kitchen receives your order after payment is confirmed.</p>}
@@ -827,9 +837,9 @@ function PickupGuest({branch}: {branch: string}) {
     </div>}
     {selectedDish && <GuestDishDetails item={selectedDish} quantity={visibleCart[selectedDish.id] ?? 0} readOnly={cartLocked}
       onChange={delta => change(selectedDish.id, delta)} onClose={() => setDishId(null)}/>}
-    {showCart && <GuestCart locationLabel={menu?.branchName} cartItems={cartItems} cart={cart} total={total/100}
+    {showCart && <GuestCart locationLabel={menu?.branchName} cartItems={cartItems} cart={cart} total={total/100} gstRate={menu?.gstExtraRate}
       onClose={()=>setShowCart(false)} change={change} error={error} disabled={cartLocked || !!menuIssue}
-      onSubmit={()=>{setError("");navigate("payment");}} submitLabel={"Continue to payment · "+pickupMoney(total)}>
+      onSubmit={()=>{setError("");navigate("payment");}} submitLabel={"Continue to payment · "+pickupMoney(payable)}>
       {menuIssue && <GuestMenuRetry issue={menuIssue} onRetry={refreshMenu}/>}
       <label className="mt-4 block text-sm font-semibold">Special instructions (optional)
         <textarea rows={2} maxLength={500} value={notes} disabled={cartLocked}
